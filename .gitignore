@@ -1,0 +1,82 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Packaging / build artifacts
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+.eggs/
+*.egg-info/
+*.egg
+
+# Virtual environments and conda
+.venv/
+venv/
+env/
+ENV/
+.conda/
+.conda-env/
+conda-meta/
+env.bak/
+venv.bak/
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# Jupyter / notebooks
+.ipynb_checkpoints/
+
+# IDE / editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs and local runtime outputs
+logs/
+*.log
+wandb/
+outputs/
+runs/
+tensorboard_logs/
+.locks/
+
+# Large data and model artifacts
+datasets/
+models/
+checkpoints/
+rlwm-checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.onnx
+*.h5
+*.parquet
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+
+# Environment / secrets
+.env
+.env.*
+*.pem
+*.key
+*.crt
+
+# OS files
+.DS_Store
+Thumbs.db
+
+models--timm--vit_base_patch32_clip_224.openai/

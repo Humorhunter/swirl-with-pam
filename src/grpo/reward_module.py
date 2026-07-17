@@ -27,12 +27,14 @@ class IDPRewardModule:
         device,
         torch_dtype=torch.bfloat16,
         attn_implementation: str | None = None,
+        frame_token_length: int = 1024,
     ):
         self.__name__ = "idp_reward"
         self.tokenizer = tokenizer
         self.target_device = device
         self.torch_dtype = torch_dtype
         self._requested_attn_impl = attn_implementation
+        self.frame_token_length = frame_token_length
 
         print("[IDP Module] Loading Frozen Model to CPU RAM (Offload Mode)...")
 
@@ -115,6 +117,32 @@ class IDPRewardModule:
 
         return prompt_ids[starts[0] + 1 : ends[0]]
 
+    def _extract_image_sequence(self, prompt_ids: torch.Tensor) -> torch.Tensor:
+        """
+        提取 prompt 中所有完整的 <boi>...<eoi> 图像块。
+
+        用于序列模式（window_size > 1）：
+        返回拼接后的全部历史观测 token，包含 <boi>...<eoi> 边界标记。
+
+        对于单步：返回 [<boi>Img0_tokens<eoi>]（1 块）
+        对于 K 步序列：返回 [<boi>Img0<eoi><boi>Img1<eoi>...<boi>Img_{K-1}<eoi>]（K 块）
+
+        自动忽略 prompt 末尾不完整的 <boi>（生成起始标记）。
+        """
+        starts = torch.where(prompt_ids == self.boi_id)[0]
+        ends = torch.where(prompt_ids == self.eoi_id)[0]
+
+        # 取完整配对的图像块
+        n_complete = min(len(starts), len(ends))
+        if n_complete == 0:
+            return prompt_ids[:0]
+
+        blocks = []
+        for i in range(n_complete):
+            blocks.append(prompt_ids[starts[i] : ends[i] + 1])  # 含 <boi>...<eoi>
+
+        return torch.cat(blocks, dim=0)
+
     def compute_ref_log_probs(self, input_ids: torch.Tensor, attention_mask: torch.Tensor, chunk_size: int = 4) -> torch.Tensor:
         """
         Computes log probabilities of the sequence using the frozen model.
@@ -164,15 +192,50 @@ class IDPRewardModule:
             completion = completions[i].to(self.target_device)
             action = action_input_ids[i].to(self.target_device)
 
-            source_img = self._extract_source_image(prompt)
+            # 检测 prompt 中的完整图像块数量
+            # 用于判断是单步模式还是序列模式
+            n_boi = (prompt == self.boi_id).sum().item()
+            n_eoi = (prompt == self.eoi_id).sum().item()
+            n_complete_images = min(n_boi, n_eoi)
 
-            idp_seq = torch.cat([
-                bos,
-                boi, source_img, eoi,
-                boi, completion, eoi,
-                self.idp_instruction_tensor,
-                eos
-            ])
+            if n_complete_images > 1:
+                # ---- 序列/多帧模式 ----
+                obs_context = self._extract_image_sequence(prompt)
+
+                # 如果 completion 包含多帧（>1 张图），每帧都加入上下文
+                frame_size = self.frame_token_length
+                if completion.shape[0] > frame_size:
+                    num_frames = completion.shape[0] // frame_size
+                    gen_blocks = []
+                    for f in range(num_frames):
+                        frame = completion[f * frame_size : (f+1) * frame_size]
+                        gen_blocks.append(torch.cat([boi, frame, eoi]))
+                    all_obs = torch.cat([obs_context] + gen_blocks, dim=0)
+                    idp_seq = torch.cat([
+                        bos,
+                        all_obs,
+                        self.idp_instruction_tensor,
+                        eos
+                    ])
+                else:
+                    # 单帧生成（现有序列模式）
+                    idp_seq = torch.cat([
+                        bos,
+                        obs_context,
+                        boi, completion, eoi,
+                        self.idp_instruction_tensor,
+                        eos
+                    ])
+            else:
+                # ---- 单步模式（原始行为） ----
+                source_img = self._extract_source_image(prompt)
+                idp_seq = torch.cat([
+                    bos,
+                    boi, source_img, eoi,                     # <boi>X_t<eoi>
+                    boi, completion, eoi,                     # <boi>X_{t+1}_pred<eoi>
+                    self.idp_instruction_tensor,
+                    eos
+                ])
 
             full_seq = torch.cat([idp_seq, action])
 

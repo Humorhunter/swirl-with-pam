@@ -25,7 +25,8 @@ class LiquidImageTokenLogitsProcessor(LogitsProcessor):
 
 
 class LiquidGRPOTrainer(GRPOTrainer):
-    def __init__(self, processing_class, reward_funcs, data_collator: Optional[DataCollator] = None, **kwargs):
+    def __init__(self, processing_class, reward_funcs, gen_len=1,
+                 data_collator: Optional[DataCollator] = None, **kwargs):
         if "args" in kwargs:
             kwargs["args"].use_vllm = False
 
@@ -36,6 +37,7 @@ class LiquidGRPOTrainer(GRPOTrainer):
 
         self.ref_model_provider = reward_funcs[0] if isinstance(reward_funcs, list) else reward_funcs
         self.image_token_length = 1024
+        self.gen_len = gen_len
 
         self.image_logits_processor = LogitsProcessorList([
             LiquidImageTokenLogitsProcessor(start_idx=256000, token_count=8192)
@@ -95,9 +97,10 @@ class LiquidGRPOTrainer(GRPOTrainer):
         while generations_generated < num_generations:
             current_n = min(chunk_size, num_generations - generations_generated)
 
+            gen_len_tokens = self.image_token_length * self.gen_len
             gen_kwargs = {
-                "max_new_tokens": self.image_token_length,
-                "min_new_tokens": self.image_token_length,
+                "max_new_tokens": gen_len_tokens,
+                "min_new_tokens": gen_len_tokens,
                 "do_sample": True,
                 "temperature": 0.75,
                 "top_p": 0.96,

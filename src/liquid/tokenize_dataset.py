@@ -15,7 +15,8 @@ from utils import tokenizer_image_token, LIQUID_IMAGE_TOKEN_INDEX, expand2square
 from data.dataset_picobanana400k import PicoBanana400KEditingDataset, PicoBananaMultiTurnDataset
 from data.dataset_aurora import AURORAForwardDynamicsDataset
 from data.dataset_video import UnsupervisedVideoEditingDataset
-from datasets import Dataset
+from datasets import Dataset, load_from_disk, concatenate_datasets
+import numpy as np
 from liquid.VQA_Eval.conversation import conv_templates
 
 class LiquidPreprocessor:
@@ -326,40 +327,84 @@ class LiquidPreprocessor:
         """
         output_dir = Path(output_dir)
         total_size = len(dataset)
-        indices = range(debug_sample_size) if debug_sample_size else range(total_size)
-        
+
+        # Optionally resume if there's an existing saved dataset at output_dir
+        existing_ds = None
+        start_idx = 0
+
         if debug_sample_size:
             output_dir = output_dir.with_name(output_dir.name + "_debug")
-            
+
         output_dir.mkdir(parents=True, exist_ok=True)
+
+        try:
+            # If a dataset was previously saved here, load it and resume
+            existing_ds = load_from_disk(str(output_dir))
+            start_idx = len(existing_ds)
+            print(f"Resuming tokenization: found {start_idx} already-processed samples in {output_dir}.")
+        except Exception:
+            existing_ds = None
+            start_idx = 0
+
+        if debug_sample_size:
+            indices = range(debug_sample_size)
+        else:
+            indices = range(start_idx, total_size)
+
         tokenized_data = defaultdict(list)
-        
-        print(f"Start processing {task_type} with {len(indices)} samples...")
-        
+
+        print(f"Start processing {task_type} with {len(indices)} samples (starting at {start_idx})...")
+
+        SAVE_EVERY = 1000  # flush to disk after this many new processed samples
+        new_count = 0
+
         for i in tqdm(indices, desc="Tokenizing"):
-            
             raw_sample = dataset[i]
             processed = None
-            
-            if task_type == "fdp":                  
+
+            if task_type == "fdp":
                 processed = self._process_fdp_sample(raw_sample)
-            elif task_type == "idp":                   
+            elif task_type == "idp":
                 processed = self._process_idp_sample(raw_sample)
-            elif task_type == "multiturn":                 
+            elif task_type == "multiturn":
                 processed = self._process_multiturn_sample(raw_sample)
-            
+
             if processed:
+                # store numpy arrays (compatible with Dataset.from_dict)
                 tokenized_data["input_ids"].append(processed["input_ids"].numpy())
                 tokenized_data["labels"].append(processed["labels"].numpy())
                 tokenized_data["attention_mask"].append(processed["attention_mask"].numpy())
-                    
+                new_count += 1
 
-        if len(tokenized_data["input_ids"]) == 0:
+            # Periodically flush partial results to disk so we can resume later
+            if new_count >= SAVE_EVERY:
+                new_ds = Dataset.from_dict(tokenized_data)
+                if existing_ds is None:
+                    combined = new_ds
+                else:
+                    combined = concatenate_datasets([existing_ds, new_ds])
+                combined.save_to_disk(str(output_dir))
+                print(f"Flushed {len(new_ds)} new samples (total {len(combined)}) to {output_dir}")
+                existing_ds = combined
+                tokenized_data = defaultdict(list)
+                new_count = 0
+
+        # Finalize: ensure we saved at least some samples
+        if existing_ds is None and len(tokenized_data["input_ids"]) == 0:
             raise ValueError("No samples were successfully processed!")
 
-        hf_dataset = Dataset.from_dict(tokenized_data)
-        hf_dataset.save_to_disk(str(output_dir))
-        print(f"Saved {len(hf_dataset)} samples to {output_dir}")
+        if len(tokenized_data["input_ids"]) > 0:
+            new_ds = Dataset.from_dict(tokenized_data)
+            if existing_ds is None:
+                combined = new_ds
+            else:
+                combined = concatenate_datasets([existing_ds, new_ds])
+            combined.save_to_disk(str(output_dir))
+            print(f"Saved {len(combined)} samples to {output_dir}")
+            return output_dir
+
+        # If we reach here, existing_ds contains the already-saved dataset
+        print(f"No new samples processed. Existing dataset has {len(existing_ds)} samples.")
         return output_dir
 
 

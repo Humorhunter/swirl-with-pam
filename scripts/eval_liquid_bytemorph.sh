@@ -39,7 +39,7 @@ mkdir -p logs
 # -----------------------------------------------------------------------------
 # Configuration
 # -----------------------------------------------------------------------------
-EXPERIMENT_NAME="Liquid_V1_7B-pico-aurora-multiturn-sft-grpo_fdp_kinetics+ucf+mit_roll8_lr1e6_warmup100_lrScheCosine_beta0.1_bsz128_temp0.7_TokenRewardClip10__gradAcc4_4nodes/checkpoint-100"
+EXPERIMENT_NAME="SFT_with_picobanana_fdp_1/checkpoint-500"
 # EXPERIMENT_NAME="Liquid_V1_7B_pb-multiturn:1.0,pb-idp:1.0,pb-fdp:1.0,ag-fdp:1.0,something-fdp:1.0,kubric-fdp:1.0,magicbrush-fdp:1.0,ag-idp:1.0,something-idp:1.0,kubric-idp:1.0,magicbrush-idp:1.0_bs128_lr2e5_epoch5"
 STORAGE_PATH="${STORAGE_PATH:-$REPO_ROOT}"
 MODEL_PATH="${MODEL_PATH:-$STORAGE_PATH/rlwm-checkpoints/$EXPERIMENT_NAME}"
@@ -47,7 +47,7 @@ DATASET_ROOT="${DATASET_ROOT:-$STORAGE_PATH/datasets/ByteMorph}"
 OUTPUT_DIR="${OUTPUT_DIR:-$REPO_ROOT/outputs/bytemorph/$EXPERIMENT_NAME}"
 GEN_DIR="${GEN_DIR:-$OUTPUT_DIR/gen_image}"
 LOG_DIR="${LOG_DIR:-$OUTPUT_DIR/logs}"
-SPLIT_FILE="${SPLIT_FILE:-$DATASET_ROOT/data/test-00000-of-00001.parquet}"
+SPLIT_FILE="${SPLIT_FILE:-$DATASET_ROOT/ByteMorph/data/test-00000-of-00001.parquet}"
 VAE_PATH="${VAE_PATH:-$STORAGE_PATH/vision_tokenizers/chameleon/}"
 GPT_EVALUATOR="gpt-4o"
 

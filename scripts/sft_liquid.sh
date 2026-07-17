@@ -46,6 +46,7 @@ export WANDB_NAME=$EXPERIMENT_NAME
 
 srun --cpu-bind=none \
     python src/train/sft.py \
+    # python src/sft/sft.py \
     --model_size 7B \
     --model_name_or_path ${STORAGE_PATH}/models/Liquid_V1_7B \
     --torch_dtype bfloat16 \

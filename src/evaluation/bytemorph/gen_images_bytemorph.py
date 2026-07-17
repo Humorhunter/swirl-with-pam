@@ -13,9 +13,9 @@ from tqdm import tqdm
 from transformers import GenerationConfig
 from datasets import load_dataset
 
-SRC_ROOT = Path(__file__).resolve().parents[3] / "src"
-if str(SRC_ROOT) not in sys.path:
-    sys.path.append(str(SRC_ROOT))
+REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.append(str(REPO_ROOT))
 
 try:
     from src.inferencer import create_inference_engine

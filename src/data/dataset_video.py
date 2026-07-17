@@ -2,7 +2,7 @@ import json
 import logging
 import sys
 from pathlib import Path
-from typing import List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from tqdm import tqdm
 
@@ -10,7 +10,7 @@ SRC_ROOT = Path(__file__).resolve().parents[2] / "src"
 if str(SRC_ROOT) not in sys.path:
     sys.path.append(str(SRC_ROOT))
 
-from data.dataset import ForwardDynamicsDataset, RawSample
+from data.dataset import ForwardDynamicsDataset, RawSample, AbstractSequenceDynamicsDataset, SequenceRawSample, AbstractTrajectoryDataset, TrajectoryRawSample
 
 logger = logging.getLogger(__name__)
 
@@ -123,3 +123,348 @@ class UnsupervisedVideoEditingDataset(ForwardDynamicsDataset):
                     continue
 
         return valid_samples, total_lines
+
+
+class SequenceVideoEditingDataset(AbstractSequenceDynamicsDataset):
+    """
+    从连续视频帧对 JSONL 构建滑窗序列数据集。
+
+    读取与 UnsupervisedVideoEditingDataset 同格式的 JSONL，
+    将连续行分组为长度为 window_size 的滑窗。
+
+    JSONL 中每行是一个帧对: {input_image_path, output_image_path, textual_action, ...}
+    假设连续行对应同一视频中的连续帧对（即第 N+1 行的 input == 第 N 行的 output）。
+
+    当 window_size=1 时，每条样本退化为单步 (input, action, output)。
+    """
+
+    def __init__(
+        self,
+        base_dir: Union[str, Path],
+        window_size: int = 3,
+        data_file_path: Optional[Union[str, Path]] = None,
+        datasets_to_load: List[str] = ("ucf", "kinetics", "mit"),
+        min_likelihood: Optional[float] = None,
+    ):
+        """
+        Args:
+            base_dir: 数据集根目录。
+            window_size: 历史窗口大小（连续观测数）。>= 1。
+            data_file_path: 可选，指定单个 JSONL 文件路径。
+            datasets_to_load: 要扫描的子文件夹列表（当 data_file_path 为 None 时）。
+            min_likelihood: 可选，过滤低于此似然值的样本。
+        """
+        self.base_dir = Path(base_dir)
+        self.window_size = window_size
+        self.min_likelihood = min_likelihood
+
+        # Step 1: 加载所有有效帧对（保持行序）
+        all_pairs: List[dict] = []
+        files_to_process = []
+
+        if data_file_path:
+            files_to_process.append(Path(data_file_path))
+        else:
+            for ds_name in datasets_to_load:
+                json_path = self.base_dir / ds_name / "train.jsonl"
+                if json_path.exists():
+                    files_to_process.append(json_path)
+                else:
+                    logger.warning(f"Dataset file not found: {json_path}")
+
+        if not files_to_process:
+            raise FileNotFoundError(
+                f"No train.jsonl files found in {base_dir} for {datasets_to_load}"
+            )
+
+        for json_file in files_to_process:
+            pairs = self._load_frame_pairs(json_file)
+            all_pairs.extend(pairs)
+
+        if not all_pairs:
+            raise ValueError("No valid frame pairs loaded from any source.")
+
+        # Step 2: 构建滑窗序列
+        sequence_samples = self._build_sequences(all_pairs)
+
+        print(
+            f"Loaded {len(sequence_samples)} sequence samples "
+            f"(window_size={window_size}) from {len(all_pairs)} frame pairs."
+        )
+
+        super().__init__(sequence_samples, window_size)
+
+    # ------------------------------------------------------------------ #
+    # 内部方法
+    # ------------------------------------------------------------------ #
+
+    def _get_file_line_count(self, file_path: Path) -> int:
+        with open(file_path, "r", encoding="utf-8") as f:
+            return sum(1 for _ in f)
+
+    def _load_frame_pairs(self, data_file_path: Path) -> List[dict]:
+        """
+        读取单个 JSONL，返回所有有效帧对列表（保持行序）。
+        每个元素: {input_image_path, output_image_path, textual_action}
+        """
+        valid_pairs: List[dict] = []
+        total_lines = self._get_file_line_count(data_file_path)
+
+        with open(data_file_path, "r", encoding="utf-8") as f:
+            pbar = tqdm(f, total=total_lines, desc=f"Loading {data_file_path.parent.name}")
+
+            for line in pbar:
+                try:
+                    entry = json.loads(line)
+                    rel_input = entry.get("input_image_path")
+                    rel_output = entry.get("output_image_path")
+                    action = entry.get("textual_action")
+                    likelihood = entry.get("predicted_likelihood")
+
+                    if not (rel_input and rel_output and action):
+                        continue
+
+                    if self.min_likelihood is not None:
+                        if likelihood is None or likelihood < self.min_likelihood:
+                            continue
+
+                    input_path = self.base_dir / rel_input
+                    output_path = self.base_dir / rel_output
+
+                    if input_path.exists() and output_path.exists():
+                        valid_pairs.append({
+                            "input_image_path": input_path,
+                            "output_image_path": output_path,
+                            "textual_action": action,
+                        })
+
+                except json.JSONDecodeError:
+                    continue
+                except Exception:
+                    continue
+
+        return valid_pairs
+
+    def _build_sequences(self, pairs: List[dict]) -> List[SequenceRawSample]:
+        """
+        从帧对列表构建滑窗序列。
+
+        window_size=K 时，每个窗口使用 K 个连续帧对构造一个样本：
+          input_images = [pair_0.input, pair_1.input, ..., pair_{K-1}.input]
+          actions      = [pair_0.action, ..., pair_{K-2}.action]
+          target_img   = pair_{K-1}.output
+          target_action = pair_{K-1}.action
+        """
+        sequences: List[SequenceRawSample] = []
+
+        if self.window_size == 1:
+            # 退化为单步
+            for pair in pairs:
+                sequences.append(SequenceRawSample(
+                    input_image_paths=[pair["input_image_path"]],
+                    action_sequence=[],
+                    target_image_path=pair["output_image_path"],
+                    target_action=pair["textual_action"],
+                ))
+        else:
+            # K >= 2：需要连续 K 个帧对形成滑窗
+            K = self.window_size
+            for i in range(len(pairs) - K + 1):
+                window = pairs[i : i + K]
+
+                input_paths = [p["input_image_path"] for p in window]          # [X_i, ..., X_{i+K-1}]
+                actions = [p["textual_action"] for p in window[:-1]]           # [a_i, ..., a_{i+K-2}]
+                target_path = window[-1]["output_image_path"]                  # X_{i+K}
+                target_action = window[-1]["textual_action"]                   # a_{i+K-1}
+
+                sequences.append(SequenceRawSample(
+                    input_image_paths=input_paths,
+                    action_sequence=actions,
+                    target_image_path=target_path,
+                    target_action=target_action,
+                ))
+
+        return sequences
+
+    def __getitem__(self, idx: int) -> Dict[str, Any]:
+        """
+        返回:
+            FDP 使用:
+                "input_images":  List[PIL.Image]  — [X_0, ..., X_{K-1}]
+                "actions":       List[str]         — [a_0, ..., a_{K-2}]
+                "target_action": str               — a_{K-1}
+                "target_image":  PIL.Image         — X_K
+
+            IDP 使用:
+                "input_images":  List[PIL.Image]  — [X_0, ..., X_{K-1}, X_K]
+                "actions":       List[str]         — [a_0, ..., a_{K-2}]
+                "target_action": str               — a_{K-1}
+        """
+        sample = self._data[idx]
+
+        # 加载历史观测图像
+        input_images = [self._load_image(p) for p in sample.input_image_paths]
+
+        # 加载目标图像
+        target_image = self._load_image(sample.target_image_path)
+
+        return {
+            "input_images": input_images,                  # List[Image], 长度 = window_size
+            "actions": list(sample.action_sequence),       # List[str], 长度 = window_size - 1
+            "target_action": sample.target_action,         # str
+            "target_image": target_image,                  # Image
+        }
+
+
+class PhysicsTrajectoryDataset(AbstractTrajectoryDataset):
+    """
+    从连续帧对 JSONL 构建完整物理轨迹数据集。
+
+    帧对: (O_t, O_{t+1}, A_t) 表示单步过渡。
+    此数据集将其组成为:
+
+      过去 (context_len 步):  O_{t-K}..O_t, A_{t-K}..A_t
+      未来 (gen_len 步):      O_{t+1}..O_{t+N}, A_{t+1}..A_{t+N}
+
+    三个模型公用此数据:
+      FDM: past_images + past_actions → future_images
+      IDM: past_images + future_images → future_actions
+      PAM: past_actions → future_actions
+    """
+
+    def __init__(
+        self,
+        base_dir: Union[str, Path],
+        context_len: int = 2,
+        gen_len: int = 2,
+        data_file_path: Optional[Union[str, Path]] = None,
+        datasets_to_load: List[str] = ("ucf", "kinetics", "mit"),
+        min_likelihood: Optional[float] = None,
+    ):
+        self.base_dir = Path(base_dir)
+        self.context_len = context_len
+        self.gen_len = gen_len
+        self.min_likelihood = min_likelihood
+        self._window_total = context_len + gen_len
+
+        # Step 1: 加载所有帧对
+        all_pairs: List[dict] = []
+        files_to_process = []
+
+        if data_file_path:
+            files_to_process.append(Path(data_file_path))
+        else:
+            for ds_name in datasets_to_load:
+                json_path = self.base_dir / ds_name / "train.jsonl"
+                if json_path.exists():
+                    files_to_process.append(json_path)
+                else:
+                    logger.warning(f"Dataset file not found: {json_path}")
+
+        if not files_to_process:
+            raise FileNotFoundError(
+                f"No train.jsonl files found in {base_dir} for {datasets_to_load}"
+            )
+
+        for json_file in files_to_process:
+            pairs = self._load_frame_pairs(json_file)
+            all_pairs.extend(pairs)
+
+        if not all_pairs:
+            raise ValueError("No valid frame pairs loaded.")
+
+        # Step 2: 构建轨迹
+        trajectories = self._build_trajectories(all_pairs)
+
+        print(
+            f"Loaded {len(trajectories)} trajectories "
+            f"(context={context_len}, gen={gen_len}) from {len(all_pairs)} frame pairs."
+        )
+
+        super().__init__(trajectories, context_len, gen_len)
+
+    def _get_file_line_count(self, file_path: Path) -> int:
+        with open(file_path, "r", encoding="utf-8") as f:
+            return sum(1 for _ in f)
+
+    def _load_frame_pairs(self, data_file_path: Path) -> List[dict]:
+        """读取单个 JSONL，返回所有有效帧对（保持行序）。"""
+        valid_pairs: List[dict] = []
+        total_lines = self._get_file_line_count(data_file_path)
+
+        with open(data_file_path, "r", encoding="utf-8") as f:
+            pbar = tqdm(f, total=total_lines, desc=f"Loading {data_file_path.parent.name}")
+
+            for line in pbar:
+                try:
+                    entry = json.loads(line)
+                    rel_input = entry.get("input_image_path")
+                    rel_output = entry.get("output_image_path")
+                    action = entry.get("textual_action")
+                    likelihood = entry.get("predicted_likelihood")
+
+                    if not (rel_input and rel_output and action):
+                        continue
+                    if self.min_likelihood is not None:
+                        if likelihood is None or likelihood < self.min_likelihood:
+                            continue
+
+                    input_path = self.base_dir / rel_input
+                    output_path = self.base_dir / rel_output
+
+                    if input_path.exists() and output_path.exists():
+                        valid_pairs.append({
+                            "input_image_path": input_path,
+                            "output_image_path": output_path,
+                            "textual_action": action,
+                        })
+                except json.JSONDecodeError:
+                    continue
+                except Exception:
+                    continue
+
+        return valid_pairs
+
+    def _build_trajectories(self, pairs: List[dict]) -> List[TrajectoryRawSample]:
+        """
+        从连续帧对构建完整轨迹滑窗。
+
+        context_len=C, gen_len=G 时，每个窗口使用 C+G 个连续帧对：
+
+        帧对序列:  [pair_0, pair_1, ..., pair_{C+G-1}]
+          过去:    input_image_paths = [pair_0.input, ..., pair_{C-1}.input]
+                   past_actions     = [pair_0.action, ..., pair_{C-1}.action]
+          未来:    future_image_paths = [pair_C.output, ..., pair_{C+G-1}.output]
+                   future_actions     = [pair_C.action, ..., pair_{C+G-1}.action]
+        """
+        trajectories: List[TrajectoryRawSample] = []
+        total = self._window_total
+
+        for i in range(len(pairs) - total + 1):
+            window = pairs[i : i + total]
+            past_pairs = window[:self.context_len]
+            future_pairs = window[self.context_len:]
+
+            trajectories.append(TrajectoryRawSample(
+                past_image_paths=[p["input_image_path"] for p in past_pairs],
+                past_actions=[p["textual_action"] for p in past_pairs],
+                future_image_paths=[p["output_image_path"] for p in future_pairs],
+                future_actions=[p["textual_action"] for p in future_pairs],
+            ))
+
+        return trajectories
+
+    def __getitem__(self, idx: int) -> Dict[str, Any]:
+        """返回格式（三模型公用）:
+          "past_images":    List[PIL.Image]     — [O_{t-K}, ..., O_t]
+          "past_actions":   List[str]            — [A_{t-K}, ..., A_t]
+          "future_images":  List[PIL.Image]     — [O_{t+1}, ..., O_{t+N}]
+          "future_actions": List[str]            — [A_{t+1}, ..., A_{t+N}]
+        """
+        sample = self._data[idx]
+        return {
+            "past_images": [self._load_image(p) for p in sample.past_image_paths],
+            "past_actions": list(sample.past_actions),
+            "future_images": [self._load_image(p) for p in sample.future_image_paths],
+            "future_actions": list(sample.future_actions),
+        }

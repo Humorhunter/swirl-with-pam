@@ -5,13 +5,7 @@ import torch.nn.functional as F
 from einops import rearrange
 from scipy import spatial
 
-try:
-    import clip
-except ImportError as exc:                    
-    raise ImportError(
-        "The 'clip' package is required for ByteMorph evaluation. Install it via '\n"
-        "pip install git+https://github.com/openai/CLIP'."
-    ) from exc
+from src.evaluation.clip_backend import ClipBackend
 
 
 class ClipSimilarity_new(nn.Module):
@@ -38,7 +32,8 @@ class ClipSimilarity_new(nn.Module):
             "RN50x64": 448,
             "ViT-L/14@336px": 336,
         }.get(name, 224)
-        self.model, _ = clip.load(name, device="cpu", download_root="./")
+        self.backend = ClipBackend(name)
+        self.model, _ = self.backend.load(device="cpu", download_root="./")
         self.model.eval().requires_grad_(False)
         self.register_buffer("mean", torch.tensor((0.48145466, 0.4578275, 0.40821073)))
         self.register_buffer("std", torch.tensor((0.26862954, 0.26130258, 0.27577711)))
@@ -102,7 +97,8 @@ class ClipSimilarity(nn.Module):
             "RN50x64": 448,
             "ViT-L/14@336px": 336,
         }.get(name, 224)
-        self.model, _ = clip.load(name, device="cpu", download_root="./")
+        self.backend = ClipBackend(name)
+        self.model, _ = self.backend.load(device="cpu", download_root="./")
         self.model.eval().requires_grad_(False)
         self.register_buffer("mean", torch.tensor((0.48145466, 0.4578275, 0.40821073)))
         self.register_buffer("std", torch.tensor((0.26862954, 0.26130258, 0.27577711)))
@@ -115,7 +111,8 @@ class ClipSimilarity(nn.Module):
         return features / features.norm(dim=1, keepdim=True)
 
     def encode_text(self, text: list[str]) -> torch.Tensor:
-        tokens = clip.tokenize(text, truncate=True).to(next(self.parameters()).device)
+        tokenizer = self.backend.get_tokenizer()
+        tokens = tokenizer(text, truncate=True).to(next(self.parameters()).device)
         features = self.model.encode_text(tokens)
         return features / features.norm(dim=1, keepdim=True)
 

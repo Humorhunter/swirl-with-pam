@@ -80,7 +80,6 @@ dependencies:
     - fastar==0.8.0
     - fastrlock==0.8.3
     - filelock==3.18.0
-    - flash-attn==2.7.4.post1
     - fonttools==4.59.0
     - frozendict==2.4.7
     - frozenlist==1.7.0

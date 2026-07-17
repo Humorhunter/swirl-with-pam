@@ -60,30 +60,39 @@ class PicoBanana400KEditingDataset(ForwardDynamicsDataset):
         """
         processed_data: List[RawSample] = []
         
-        open_image_dir = self.base_dir / "images" / "openimages"
-        sft_image_root = self.base_dir / "images" / "sft"
+        # open_image_dir = self.base_dir / "images" / "openimages"
+        # sft_image_root = self.base_dir / "images" / "sft"
         
         total_lines = self._get_file_line_count(data_file_path)
+        # error({data_file_path},file = sys.stderr)
         
         with open(data_file_path, 'r') as f:
             for line_idx, line in enumerate(tqdm(f, total=total_lines, desc=f"Loading {data_file_path.name}"), 1):
                 try:
                     entry = json.loads(line)
                     
-                    input_image_name = entry["open_image_input_file"]
-                    output_image_rel_path = entry["output_image"]
-                    textual_action = entry["summarized_text"]                       
+                    # input_image_name = entry["open_image_input_url"]
+                    # output_image_rel_path = entry["output_image"]                 
 
-                    input_image_path = open_image_dir / input_image_name
-                    output_image_path = sft_image_root / output_image_rel_path
+                    # input_image_path = open_image_dir / input_image_name
+                    # output_image_path = sft_image_root / output_image_rel_path
+
+                    ##
+                    rel_input_path = entry["local_input_image"]
+                    rel_output_path = entry["output_image"]
+                    input_image_path = self.base_dir / rel_input_path
+                    output_image_path = self.base_dir / rel_output_path
                     
+                    textual_action = entry["summarized_text"]      
+                    ##
+
                     is_valid = True
                     
                     if not input_image_path.exists():
                         is_valid = False
                         
-                    if not output_image_path.exists():
-                        is_valid = False
+                    # if not output_image_path.exists():
+                    #     is_valid = False
                         
                     if is_valid:
                         processed_data.append({

@@ -28,9 +28,18 @@ if str(SRC_ROOT) not in sys.path:
 from config import ModelConfig, ModelType
 from image_tokenizer import ChameleonImageTokenizer, Emu3ImageTokenizer, UniTokImageTokenizer
 from liquid.VQA_Eval.conversation import conv_templates as liquid_conv_templates
-from unitok.mllm.constants import DEFAULT_IMAGE_TOKEN, IMAGE_TOKEN_INDEX
-from unitok.mllm.conversation import conv_templates as unitok_conv_templates
 from utils import LIQUID_IMAGE_TOKEN_INDEX, expand2square, sample_token, tokenizer_image_token
+
+
+def _get_unitok_assets():
+    try:
+        from unitok.mllm.constants import DEFAULT_IMAGE_TOKEN, IMAGE_TOKEN_INDEX
+        from unitok.mllm.conversation import conv_templates as unitok_conv_templates
+    except ImportError as exc:
+        raise ImportError(
+            "Unitok dependencies are not available. Install the unitok package to use ModelType.UNITOK."
+        ) from exc
+    return DEFAULT_IMAGE_TOKEN, IMAGE_TOKEN_INDEX, unitok_conv_templates
 
 
 class UnifiedMultimodal:
@@ -83,7 +92,7 @@ class UnifiedMultimodal:
             print(f"Loading LIQUID model with dtype: {self.config.dtype}.")
             self.model = AutoModelForCausalLM.from_pretrained(
                 self.config.model_path,
-                attn_implementation='flash_attention_2',
+                attn_implementation="sdpa",
                 torch_dtype=self.config.dtype,
                 load_in_8bit=self.config.load_8bit,
             )
@@ -699,10 +708,12 @@ class UnifiedMultimodal:
         conv_mode = 'vicuna_v1'
         
         if len(images) > 1:
-            image_tokens = '\n'.join([DEFAULT_IMAGE_TOKEN] * len(images))
+            default_image_token, image_token_index, unitok_conv_templates = _get_unitok_assets()
+            image_tokens = '\n'.join([default_image_token] * len(images))
             qs = image_tokens + '\n' + prompt
         else:
-            qs = DEFAULT_IMAGE_TOKEN + '\n' + prompt
+            default_image_token, image_token_index, unitok_conv_templates = _get_unitok_assets()
+            qs = default_image_token + '\n' + prompt
         
         conv = unitok_conv_templates[conv_mode].copy()
         conv.append_message(conv.roles[0], qs)
@@ -710,9 +721,9 @@ class UnifiedMultimodal:
         prompt_text = conv.get_prompt()
 
         input_ids = tokenizer_image_token(
-            prompt_text, 
-            self.text_tokenizer, 
-            IMAGE_TOKEN_INDEX, 
+            prompt_text,
+            self.text_tokenizer,
+            image_token_index,
             return_tensors='pt'
         ).unsqueeze(0)
         
@@ -1201,7 +1212,8 @@ class UnifiedMultimodal:
                 
         image_codes = torch.cat(vq_codes_list, dim=0).unsqueeze(1).to(self.device)
 
-        image_token_str = DEFAULT_IMAGE_TOKEN
+        default_image_token, image_token_index, unitok_conv_templates = _get_unitok_assets()
+        image_token_str = default_image_token
         ti2i_suffix = " Generate an image based on this description.\x00" 
         
         conditional_input_ids_list = []
@@ -1217,7 +1229,7 @@ class UnifiedMultimodal:
             input_ids = tokenizer_image_token(
                 final_prompt_text,
                 self.text_tokenizer,
-                IMAGE_TOKEN_INDEX,
+                image_token_index,
                 return_tensors='pt'
             ).squeeze(0)
             conditional_input_ids_list.append(input_ids)
