@@ -26,6 +26,10 @@ class LiquidGRPOConfig(GRPOConfig):
     dataset_paths: List[str] = field(default_factory=list)
     eval_dataset_path: Optional[str] = field(default=None, metadata={"help": "Path to tokenized validation dataset"})
     chunk_size: int = field(default=4, metadata={"help": "Generations per pass to fit in VRAM"})
+    gen_len: int = field(default=1, metadata={
+        "help": "Number of future frames the FDM generates. 1 = single step (default). "
+                "For trajectory data (context=3, gen=2), set to 2."
+    })
 
 
 def main():
@@ -144,10 +148,11 @@ def main():
         model=model,
         args=config,
         train_dataset=train_dataset,
-        eval_dataset=eval_dataset,                        
+        eval_dataset=eval_dataset,
         processing_class=tokenizer,
         reward_funcs=[reward_module],
         data_collator=collate_fn,
+        gen_len=config.gen_len,
     )
 
     print("Starting Training...")
