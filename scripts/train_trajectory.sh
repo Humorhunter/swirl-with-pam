@@ -17,10 +17,14 @@
 
 set -euo pipefail
 
+# 数据根路径写死，不读外部环境变量！
+# 原因: 之前 shell 里 export 了错误的 DATASET_ROOT=/home/huangyt24-srt/swirl/datasets，
+#       导致 ${DATASET_ROOT:-...} 默认值被覆盖、加载到不存在的路径。
+export DATASET_ROOT=/DATA/DATANAS1/wangh/datasets/PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes
+
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PYTHONPATH="${PYTHONPATH:-}:$REPO_ROOT:$REPO_ROOT/src"
 
-DATASET_ROOT="${DATASET_ROOT:-/DATA/DATANAS1/wangh/datasets/PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes}"
 CKPT_ROOT="${CKPT_ROOT:-$REPO_ROOT/rlwm-checkpoints}"
 MODEL_PATH="${MODEL_PATH:-$REPO_ROOT/models/Liquid_V1_7B}"
 
