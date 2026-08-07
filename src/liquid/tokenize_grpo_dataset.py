@@ -96,7 +96,7 @@ class LiquidGRPOPreprocessor:
         input_vq_codes = self._tokenize_image(input_image_proc)
 
         instruction = self.sample_fdp_instructions()
-        text_prompt = f'<boi><image><eoi>\n{instruction} {textual_action}<boi>'
+        text_prompt = f'<boi><image><eoi>\n{instruction} {textual_action}<boi>' # mark: single action, no <eoi> after action
 
         text_ids = tokenizer_image_token(
             text_prompt,
@@ -148,7 +148,7 @@ class LiquidGRPOPreprocessor:
         """
         try:
             input_image = raw_sample["input_image"]
-            output_image = raw_sample["output_image"]                                  
+            output_image = raw_sample["output_image"]
             textual_action = raw_sample["textual_action"]
         except KeyError:
             return None
@@ -156,14 +156,14 @@ class LiquidGRPOPreprocessor:
         input_image_proc = self._prepare_image(input_image)
         output_image_proc = self._prepare_image(output_image)
 
-        input_vq_codes = self._tokenize_image(input_image_proc)           
-        output_vq_codes = self._tokenize_image(output_image_proc)         
+        input_vq_codes = self._tokenize_image(input_image_proc)
+        output_vq_codes = self._tokenize_image(output_image_proc)
 
         vq_codes_list = [input_vq_codes, output_vq_codes]
 
         instruction = self.sample_idp_instructions()
 
-        prompt_content = '<boi><image><eoi>' * 2 + '\n' + instruction
+        prompt_content = '<boi><image><eoi>' * 2 + '\n' + instruction # mark: 2 images, no <eoi> after instruction, model generates action text
 
         conv = conv_templates['gemma'].copy()
         conv.append_message(conv.roles[0], prompt_content)
@@ -194,13 +194,339 @@ class LiquidGRPOPreprocessor:
 
         return {
             "idp_prompt_ids": idp_prompt_ids.numpy(),
-            "source_image_ids": input_vq_codes.numpy(),                                  
-            "target_image_ids": output_vq_codes.numpy(),                                 
-            "action_ids": np.array(action_ids)                                
+            "source_image_ids": input_vq_codes.numpy(),
+            "target_image_ids": output_vq_codes.numpy(),
+            "action_ids": np.array(action_ids)
+        }
+
+    # ------------------------------------------------------------------ #
+    # 序列化模式方法 (window_size > 1)
+    # ------------------------------------------------------------------ #
+
+    def sample_sequence_fdp_instructions(self):
+        """FDP 指令，适用于含历史上下文的场景"""
+        instructions = [
+            "Given the history above, modify the provided image based on the given instruction:",
+            "Considering the sequence so far, make changes to the image following the instruction:",
+            "Taking the context into account, alter the given image as described:",
+            "Based on the observed history, update the image according to the instruction:",
+        ]
+        return random.choice(instructions)
+
+    def sample_sequence_idp_instructions(self):
+        """IDP 指令，适用于观测序列推断最后一步动作"""
+        instructions = [
+            "Given the sequence of consecutive images, identify the action that most likely caused the change in the final step. Use clear, concise natural language.",
+            "Observe the sequential images in order. Determine the action responsible for the last transition and describe it succinctly.",
+            "You are shown a series of frames. Infer what action occurred in the final step and describe it briefly in natural language.",
+            "Given the sequential visual observations, deduce the action that explains the last change and describe it concisely.",
+        ]
+        return random.choice(instructions)
+
+    def _process_sequence_fdp(self, raw_sample: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """
+        序列化 FDP 模式。
+
+        输入 raw_sample 格式（来自 SequenceVideoEditingDataset）:
+          {
+              "input_images": List[PIL.Image],   # [X_0, ..., X_{K-1}], 长度 = window_size
+              "actions":      List[str],          # [a_0, ..., a_{K-2}], 长度 = window_size - 1
+              "target_action": str,               # a_{K-1}
+              "target_image": PIL.Image,          # X_K
+          }
+
+        Prompt 格式（简洁版）:
+          <boi>Img0<eoi><boi>Img1<eoi>...<boi>Img_{K-1}<eoi>
+          Previous actions: a_0, a_1, ..., a_{K-2}
+          {instruction} a_{K-1}<boi>
+
+        生成: Img_K (1024 图像 token)
+        奖励: 用冻结 IDM 评估 P(a_{K-1} | Img_0..K-1, Img_K_pred)
+        """
+        try:
+            input_images = raw_sample["input_images"]
+            history_actions = raw_sample["actions"]
+            current_action = raw_sample["target_action"]
+        except KeyError as e:
+            return None
+
+        K = len(input_images)  # window_size
+
+        # Step 1: tokenize 所有历史图像
+        image_tokens = []
+        for img in input_images:
+            img_proc = self._prepare_image(img)
+            vq_codes = self._tokenize_image(img_proc)
+            image_tokens.append(vq_codes)
+
+        # Step 2: 构建文本 prompt
+        img_placeholders = '<boi><image><eoi>' * K
+
+        if history_actions:
+            action_history_str = ", ".join(history_actions)
+            text_prompt = f'{img_placeholders}\nPrevious actions: {action_history_str}\n'
+        else:
+            text_prompt = f'{img_placeholders}\n'
+
+        instruction = self.sample_sequence_fdp_instructions()
+        text_prompt += f'{instruction} {current_action}<boi>'
+
+        # Step 3: tokenize + 替换 <image> 占位为 VQ codes
+        text_ids = tokenizer_image_token(
+            text_prompt,
+            self.text_tokenizer,
+            LIQUID_IMAGE_TOKEN_INDEX,
+            return_tensors='pt'
+        )
+
+        image_token_indices = torch.where(text_ids == LIQUID_IMAGE_TOKEN_INDEX)[0]
+        if len(image_token_indices) != len(image_tokens):
+            return None
+
+        # 交替拼接: 文本段 → VQ code → 文本段 → VQ code → ...
+        segments = []
+        prev_end = 0
+        for i, img_idx in enumerate(image_token_indices):
+            segments.append(text_ids[prev_end:img_idx])
+            segments.append(image_tokens[i])
+            prev_end = img_idx + 1
+        segments.append(text_ids[prev_end:])  # 剩余文本（含 <boi> 生成起始标记）
+
+        fdp_prompt_ids = torch.cat(segments, dim=0)
+        action_ids = self.text_tokenizer.encode(current_action, add_special_tokens=False)
+
+        return {
+            "fdp_prompt_ids": fdp_prompt_ids.numpy(),
+            "action_ids": np.array(action_ids),
+            "raw_action": current_action,
+        }
+
+    def _process_sequence_idp(self, raw_sample: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """
+        序列化 IDP 模式。
+
+        输入 raw_sample 格式:
+          {
+              "input_images": List[PIL.Image],  # [X_0, ..., X_{K-1}], 长度 = window_size
+              "actions":      List[str],         # [a_0, ..., a_{K-2}], 长度 = window_size - 1
+              "target_action": str,              # a_{K-1}
+              "target_image": PIL.Image,         # X_K
+          }
+
+        Prompt 格式:
+          <boi>Img0<eoi><boi>Img1<eoi>...<boi>Img_K<eoi>
+          Given the sequence of consecutive images, ...<eos>
+
+        生成: a_{K-1} (文本)
+        """
+        try:
+            input_images = raw_sample["input_images"]      # [X_0, ..., X_{K-1}]
+            target_image = raw_sample["target_image"]      # X_K
+            target_action = raw_sample["target_action"]    # a_{K-1}
+        except KeyError as e:
+            return None
+
+        # IDP 需要 K+1 张图 (历史 + 目标)
+        all_images = list(input_images) + [target_image]
+        K_plus_1 = len(all_images)
+
+        # Step 1: tokenize 所有图像
+        all_image_tokens = []
+        for img in all_images:
+            img_proc = self._prepare_image(img)
+            vq_codes = self._tokenize_image(img_proc)
+            all_image_tokens.append(vq_codes)
+
+        # Step 2: 构建文本 prompt
+        instruction = self.sample_sequence_idp_instructions()
+        img_placeholders = '<boi><image><eoi>' * K_plus_1
+        prompt_content = f'{img_placeholders}\n{instruction}'
+
+        # 与现有 IDP 一致的 Gemma 对话模板
+        conv = conv_templates['gemma'].copy()
+        conv.append_message(conv.roles[0], prompt_content)
+        conv.append_message(conv.roles[1], None)
+        text_prompt = conv.get_prompt()
+
+        # Step 3: tokenize + 替换 <image> 占位
+        text_ids = tokenizer_image_token(
+            text_prompt,
+            self.text_tokenizer,
+            LIQUID_IMAGE_TOKEN_INDEX,
+            return_tensors='pt'
+        )
+
+        image_token_indices = [-1] + torch.where(text_ids == LIQUID_IMAGE_TOKEN_INDEX)[0].tolist() + [text_ids.shape[0]]
+
+        if len(all_image_tokens) != (len(image_token_indices) - 2):
+            return None
+
+        segments = []
+        for i in range(len(all_image_tokens) + 1):
+            segments.append(text_ids[image_token_indices[i] + 1 : image_token_indices[i + 1]])
+            if i < len(all_image_tokens):
+                segments.append(all_image_tokens[i])
+
+        idp_prompt_ids = torch.cat(segments, dim=0)
+        action_ids = self.text_tokenizer.encode(target_action, add_special_tokens=False)
+
+        return {
+            "idp_prompt_ids": idp_prompt_ids.numpy(),
+            "source_image_ids": all_image_tokens[0].numpy() if all_image_tokens else np.array([]),
+            "target_image_ids": all_image_tokens[-1].numpy() if all_image_tokens else np.array([]),
+            "action_ids": np.array(action_ids),
+        }
+
+    # ------------------------------------------------------------------ #
+    # ThreeBody: 全轨迹 tokenization 方法
+    # 输入格式（来自 PhysicsTrajectoryDataset）:
+    #   {
+    #       "past_images":    List[PIL.Image],    # [O_{t-K}, ..., O_t]
+    #       "past_actions":   List[str],           # [A_{t-K}, ..., A_t]
+    #       "future_images":  List[PIL.Image],    # [O_{t+1}, ..., O_{t+N}]
+    #       "future_actions": List[str],           # [A_{t+1}, ..., A_{t+N}]
+    #   }
+    # ------------------------------------------------------------------ #
+
+    def _tokenize_trajectory_fdm(self, raw_sample: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """
+        FDM 全轨迹 tokenize。
+
+        输入: past_images + past_actions + future_images
+        Prompt 格式（交错，因果正确）:
+          <boi>O_{t-K}<eoi>  Action: A_{t-K}
+          <boi>O_{t-K+1}<eoi>  Action: A_{t-K+1}
+          ...
+          <boi>O_t<eoi>  Action: A_t
+          Predict the next observations:<boi>
+        → 生成: O_{t+1}_pred<eoi>O_{t+2}_pred<eoi>...O_{t+N}_pred<eoi>
+        """
+        try:
+            past_images = raw_sample["past_images"]
+            past_actions = raw_sample["past_actions"]
+            future_images = raw_sample["future_images"]
+        except KeyError:
+            return None
+
+        # tokenize 所有图像
+        past_tokens = [self._tokenize_image(self._prepare_image(img)) for img in past_images]
+        future_tokens = [self._tokenize_image(self._prepare_image(img)) for img in future_images]
+
+        # 构建 prompt: 交错过去图+动作
+        prompt_parts = []
+        for i in range(len(past_images)):
+            prompt_parts.append(f'<boi><image><eoi>  Action: {past_actions[i]}')
+        prompt_parts.append("Predict the next observations:<boi>")
+        text_prompt = "\n".join(prompt_parts)
+
+        text_ids = tokenizer_image_token(text_prompt, self.text_tokenizer, LIQUID_IMAGE_TOKEN_INDEX, return_tensors='pt')
+        img_indices = torch.where(text_ids == LIQUID_IMAGE_TOKEN_INDEX)[0]
+        if len(img_indices) != len(past_tokens):
+            return None
+
+        segments = []
+        prev = 0
+        for i, idx in enumerate(img_indices):
+            segments.append(text_ids[prev:idx])
+            segments.append(past_tokens[i])
+            prev = idx + 1
+        segments.append(text_ids[prev:])  # "...<boi>"
+        prompt_ids = torch.cat(segments, dim=0)
+
+        # 构建完整生成目标序列（含 <eoi>）
+        eoi_id = self.text_tokenizer.encode('<eoi>')[-1]
+        target_parts = []
+        for ft in future_tokens:
+            target_parts.append(torch.cat([ft, torch.tensor([eoi_id])], dim=0))
+        target_ids = torch.cat(target_parts, dim=0)
+
+        # action_ids: 所有未来动作拼接（用于 reward 计算）
+        action_str = " ".join(raw_sample["future_actions"])
+        action_ids = self.text_tokenizer.encode(action_str, add_special_tokens=False)
+
+        return {
+            "fdp_prompt_ids": prompt_ids.numpy(),
+            "action_ids": np.array(action_ids),
+            "target_image_ids": future_tokens[-1].numpy() if future_tokens else np.array([]),
+        }
+
+    def _tokenize_trajectory_idm(self, raw_sample: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """
+        IDM 全轨迹 tokenize。
+
+        Prompt:
+          <boi>O_{t-K}<eoi><boi>O_{t-K+1}<eoi>...<boi>O_t<eoi>
+          <boi>O_{t+1}<eoi><boi>O_{t+2}<eoi>...<boi>O_{t+N}<eoi>
+          Infer the actions:<eos>
+        → 生成: A_{t+1}  A_{t+2}  ...  A_{t+N}
+        """
+        try:
+            past_images = raw_sample["past_images"]
+            future_images = raw_sample["future_images"]
+            future_actions = raw_sample["future_actions"]
+        except KeyError:
+            return None
+
+        all_images = past_images + future_images
+        all_tokens = [self._tokenize_image(self._prepare_image(img)) for img in all_images]
+
+        prompt_text = '<boi><image><eoi>' * len(all_images) + "\nInfer the actions:<eos>"
+        text_ids = tokenizer_image_token(prompt_text, self.text_tokenizer, LIQUID_IMAGE_TOKEN_INDEX, return_tensors='pt')
+        img_indices = [-1] + torch.where(text_ids == LIQUID_IMAGE_TOKEN_INDEX)[0].tolist() + [text_ids.shape[0]]
+
+        if len(all_tokens) != (len(img_indices) - 2):
+            return None
+
+        segments = []
+        for i in range(len(all_tokens) + 1):
+            segments.append(text_ids[img_indices[i] + 1 : img_indices[i + 1]])
+            if i < len(all_tokens):
+                segments.append(all_tokens[i])
+        prompt_ids = torch.cat(segments, dim=0)
+
+        action_str = " ".join(future_actions)
+        action_ids = self.text_tokenizer.encode(action_str, add_special_tokens=False)
+
+        return {
+            "idp_prompt_ids": prompt_ids.numpy(),
+            "action_ids": np.array(action_ids),
+            "source_image_ids": all_tokens[0].numpy() if all_tokens else np.array([]),
+            "target_image_ids": all_tokens[-1].numpy() if all_tokens else np.array([]),
+        }
+
+    def _tokenize_trajectory_pam(self, raw_sample: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """
+        PAM 全轨迹 tokenize。
+
+        Prompt:
+          Action history: A_{t-K}  A_{t-K+1}  ...  A_t
+          Predict the next actions:<eos>
+        → 生成: A_{t+1}  A_{t+2}  ...  A_{t+N}
+        """
+        try:
+            past_actions = raw_sample["past_actions"]
+            future_actions = raw_sample["future_actions"]
+        except KeyError:
+            return None
+
+        past_str = "  ".join(past_actions)
+        prompt_text = f"Action history: {past_str}\nPredict the next actions:<eos>"
+        prompt_ids = self.text_tokenizer.encode(prompt_text, add_special_tokens=False)
+        prompt_ids = torch.tensor(prompt_ids, dtype=torch.long)
+
+        action_str = "  ".join(future_actions)
+        action_ids = self.text_tokenizer.encode(action_str, add_special_tokens=False)
+
+        return {
+            "pam_prompt_ids": prompt_ids.numpy(),
+            "action_ids": np.array(action_ids),
         }
 
 
-    def process_dataset(self, dataset: Any, output_dir: Path, mode: str, debug_sample_size: Optional[int] = None):
+    def process_dataset(self, dataset: Any, output_dir: Path, mode: str,
+                        window_size: int = 1,
+                        trajectory: bool = False,
+                        debug_sample_size: Optional[int] = None):
         output_dir.mkdir(parents=True, exist_ok=True)
 
         indices = range(len(dataset))
@@ -209,18 +535,38 @@ class LiquidGRPOPreprocessor:
 
         data_dict = defaultdict(list)
 
-        print(f"Processing {len(indices)} samples for GRPO (Mode: {mode})...")
+        print(f"Processing {len(indices)} samples (Mode: {mode}, window_size={window_size}, trajectory={trajectory})...")
 
         success_count = 0
         for i in tqdm(indices):
             raw_sample = dataset[i]
 
-            if mode == "fdp":
-                processed = self._process_sample_fdp(raw_sample)
-            elif mode == "idp":
-                processed = self._process_sample_idp(raw_sample)
+            if trajectory:
+                # ThreeBody 全轨迹模式
+                if mode == "fdm":
+                    processed = self._tokenize_trajectory_fdm(raw_sample)
+                elif mode == "idm":
+                    processed = self._tokenize_trajectory_idm(raw_sample)
+                elif mode == "pam":
+                    processed = self._tokenize_trajectory_pam(raw_sample)
+                else:
+                    raise ValueError(f"Invalid mode for trajectory: {mode}")
+            elif window_size == 1:
+                # 单步模式（原始行为）
+                if mode == "fdp":
+                    processed = self._process_sample_fdp(raw_sample)
+                elif mode == "idp":
+                    processed = self._process_sample_idp(raw_sample)
+                else:
+                    raise ValueError("Invalid mode")
             else:
-                raise ValueError("Invalid mode")
+                # 序列输入模式
+                if mode == "fdp":
+                    processed = self._process_sequence_fdp(raw_sample)
+                elif mode == "idp":
+                    processed = self._process_sequence_idp(raw_sample)
+                else:
+                    raise ValueError("Invalid mode")
 
             if processed:
                 for k, v in processed.items():
@@ -249,13 +595,26 @@ def main():
     parser.add_argument('--debug_sample_size', type=int, default=None)
     parser.add_argument('--device', type=str, default="cuda" if torch.cuda.is_available() else "cpu")
 
-    parser.add_argument('--mode', type=str, required=True, choices=['fdp', 'idp'],
-                        help="fdp: Prepares data for training Policy=FDP, Reward=IDP. \n"
-                             "idp: Prepares data for training Policy=IDP, Reward=FDP.")
+    parser.add_argument('--mode', type=str, required=True,
+                        choices=['fdp', 'idp', 'fdm', 'idm', 'pam'],
+                        help="fdp/idp: single-step modes. fdm/idm/pam: three-body trajectory modes.")
 
-    parser.add_argument('--min_likelihood_filter', type=float, default=-2.0, help="Only use for our annotated video dataset.")
+    parser.add_argument('--min_likelihood_filter', type=float, default=-2.0,
+                        help="Only use for our annotated video dataset.")
 
-    parser.add_argument('--annotation_file', type=str, required=False, default=None, help="Name for annotated files. Format: train_{IDP_NAME}_{TURN_IDX}.jsonl, e.g., train_Liquid_V1_7B-pico-aurora-multiturn-sft_0.jsonl.")
+    parser.add_argument('--annotation_file', type=str, required=False, default=None,
+                        help="Name for annotated files.")
+
+    parser.add_argument('--window_size', type=int, default=1,
+                        help="Number of historical context steps. 1 = single step (default).")
+
+    parser.add_argument('--trajectory', action='store_true',
+                        help="Enable three-body trajectory mode (full seq in + seq out). "
+                             "Requires context_len and gen_len via --context_len/--gen_len.")
+    parser.add_argument('--context_len', type=int, default=2,
+                        help="Past context steps for trajectory mode.")
+    parser.add_argument('--gen_len', type=int, default=2,
+                        help="Future generation steps for trajectory mode.")
 
     args = parser.parse_args()
 
@@ -268,8 +627,43 @@ def main():
         device=args.device
     )
 
-    print(f"Loading dataset: {args.dataset} (Subset: {args.subset})")
-    if args.dataset == "pico-banana":
+    # ---------- 数据加载 ---------- #
+    if args.trajectory:
+        # ThreeBody 全轨迹模式
+        if args.dataset not in ["ucf", "kinetics", "mit"]:
+            raise NotImplementedError(f"Trajectory mode not implemented for {args.dataset}")
+        from data.dataset_video import PhysicsTrajectoryDataset
+        print(f"Loading trajectory dataset: context={args.context_len}, gen={args.gen_len}")
+        dataset = PhysicsTrajectoryDataset(
+            base_dir=args.base_dir,
+            context_len=args.context_len,
+            gen_len=args.gen_len,
+            datasets_to_load=[args.dataset],
+            min_likelihood=args.min_likelihood_filter,
+        )
+        preprocessor.process_dataset(
+            dataset=dataset,
+            output_dir=OUTPUT_DIR,
+            mode=args.mode,
+            trajectory=True,
+            debug_sample_size=args.debug_sample_size,
+        )
+    elif args.window_size > 1 and args.dataset in ["ucf", "kinetics", "mit"]:
+        # 序列模式：使用滑窗加载
+        from data.dataset_video import SequenceVideoEditingDataset
+        dataset = SequenceVideoEditingDataset(
+            base_dir=args.base_dir,
+            window_size=args.window_size,
+            datasets_to_load=[args.dataset],
+            min_likelihood=args.min_likelihood_filter,
+        )
+    elif args.window_size > 1:
+        raise NotImplementedError(
+            f"Sequence mode (window_size={args.window_size}) is not implemented "
+            f"for dataset '{args.dataset}'. Only video datasets (ucf, kinetics, mit) "
+            "support sequence input currently."
+        )
+    elif args.dataset == "pico-banana":
         data_path = args.base_dir / "sft.jsonl"
         dataset = PicoBanana400KEditingDataset(
             data_file_path=data_path,
@@ -299,6 +693,7 @@ def main():
         dataset=dataset,
         output_dir=OUTPUT_DIR,
         mode=args.mode,
+        window_size=args.window_size,
         debug_sample_size=args.debug_sample_size
     )
 

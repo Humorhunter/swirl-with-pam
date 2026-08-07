@@ -10,11 +10,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-import clip
 import torch
 from PIL import Image
 from tqdm import tqdm
 
+from src.evaluation.clip_backend import ClipBackend
 from src.evaluation.worldprediction.data import WorldPredictionSample, load_worldprediction_metadata
 from src.evaluation.worldprediction.worldprediction_eval import FrameResolver
 
@@ -103,7 +103,8 @@ def evaluate(
     device: torch.device,
     clip_model_name: str,
 ) -> Dict[str, object]:
-    clip_model, preprocess = clip.load(clip_model_name, device=device)
+    backend = ClipBackend(clip_model_name)
+    clip_model, preprocess = backend.load(device=device)
     cache: Dict[Path, torch.Tensor] = {}
 
     per_sample: List[SampleMetrics] = []

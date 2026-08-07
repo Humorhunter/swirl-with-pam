@@ -9,9 +9,10 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 import torch
-import clip
 from PIL import Image
 from tqdm import tqdm
+
+from src.evaluation.clip_backend import ClipBackend
 
 
 def load_aurora_metadata(
@@ -77,7 +78,7 @@ def _encode_image(model, preprocess, device: torch.device, image_path: Path) -> 
 
 
 def _encode_text(model, tokenizer, device: torch.device, text: str) -> torch.Tensor:
-    tokens = tokenizer([text]).to(device)
+    tokens = tokenizer([text], truncate=True).to(device)
     with torch.no_grad():
         features = model.encode_text(tokens)
     return features / features.norm(dim=-1, keepdim=True)
@@ -89,8 +90,9 @@ def evaluate(
     metadata: List[Dict[str, Any]],
     device: torch.device,
 ) -> Dict[str, Any]:
-    clip_model, preprocess = clip.load("ViT-B/32", device=device)
-    tokenizer = clip.tokenize
+    backend = ClipBackend("ViT-B/32")
+    clip_model, preprocess = backend.load(device=device)
+    tokenizer = backend.get_tokenizer()
 
     stats = defaultdict(lambda: {
         "count": 0,

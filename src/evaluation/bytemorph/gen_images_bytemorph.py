@@ -13,23 +13,15 @@ from tqdm import tqdm
 from transformers import GenerationConfig
 from datasets import load_dataset
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-SRC_ROOT = PROJECT_ROOT / "src"
-
-for p in (PROJECT_ROOT, SRC_ROOT):
-    if str(p) not in sys.path:
-        sys.path.insert(0, str(p))
+REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.append(str(REPO_ROOT))
 
 try:
     from src.inferencer import create_inference_engine
 except ImportError:
-    try:
-        from inferencer import create_inference_engine
-    except ImportError:
-        print("Error: Could not import inference engine (tried 'src.inferencer' and 'inferencer').")
-        print(f"PROJECT_ROOT={PROJECT_ROOT}")
-        print(f"SRC_ROOT={SRC_ROOT}")
-        sys.exit(1)
+    print("Error: Could not import 'src.inferencer'. Run this script from the Liquid model root.")
+    sys.exit(1)
 
 class LiquidWrapper:
     def __init__(

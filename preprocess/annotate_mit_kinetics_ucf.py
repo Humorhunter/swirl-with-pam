@@ -219,7 +219,7 @@ if __name__ == "__main__":
     parser.add_argument('--dataset', type=str, required=True, choices=['ucf', 'kinetics', 'mit'])
     
     parser.add_argument('--base_path', type=str, default="datasets/unsupervised-frames-ucf-kinetics-mit")
-    parser.add_argument('--checkpoint_path', type=str, default="rlwm-checkpoints/SFT_with_picobanana_fdp_1/checkpoint-500")
+    parser.add_argument('--checkpoint_path', type=str, default="checkpoints/Liquid_V1_7B")
     parser.add_argument('--vae_config_path', type=str, default="vision_tokenizers/chameleon/vqgan.yaml")
     parser.add_argument('--vae_checkpoint_path', type=str, default="vision_tokenizers/chameleon/vqgan.ckpt")
     
