@@ -34,7 +34,7 @@ echo "  BS:      $BATCH_SIZE x $GRAD_ACCUM accum"
 echo "  LR:      $LR"
 echo "=============================================="
 
-torchrun --nproc_per_node=5 scripts/sft_trajectory.py \
+deepspeed --num_gpus=5 scripts/sft_trajectory.py \
     --model_path "$MODEL_PATH" \
     --data_path "$SFT_DATA" \
     --output_dir "$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft" \
@@ -42,4 +42,5 @@ torchrun --nproc_per_node=5 scripts/sft_trajectory.py \
     --batch_size "$BATCH_SIZE" \
     --gradient_accumulation "$GRAD_ACCUM" \
     --lr "$LR" \
-    --max_length "$MAX_LENGTH"
+    --max_length "$MAX_LENGTH" \
+    --deepspeed_config "$REPO_ROOT/src/grpo/ds_config_zero2.json"

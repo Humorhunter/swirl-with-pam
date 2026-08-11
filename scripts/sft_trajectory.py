@@ -14,12 +14,13 @@
       --lr 2e-5
 """
 import argparse
+import json
 import math
 import os
 import sys
 
+import deepspeed
 import torch
-import torch.distributed as dist
 from torch.utils.data import DataLoader
 from torch.nn.utils.rnn import pad_sequence
 from transformers import (
@@ -38,8 +39,8 @@ def parse_args():
     parser.add_argument("--data_path", type=str, required=True)
     parser.add_argument("--output_dir", type=str, default="rlwm-checkpoints/Gemma_2B_Liquid-sft")
     parser.add_argument("--num_epochs", type=int, default=3)
-    parser.add_argument("--batch_size", type=int, default=4)
-    parser.add_argument("--gradient_accumulation", type=int, default=2)
+    parser.add_argument("--batch_size", type=int, default=1)
+    parser.add_argument("--gradient_accumulation", type=int, default=8)
     parser.add_argument("--lr", type=float, default=2e-5)
     parser.add_argument("--weight_decay", type=float, default=0.01)
     parser.add_argument("--warmup_ratio", type=float, default=0.03)
@@ -47,10 +48,14 @@ def parse_args():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--log_interval", type=int, default=10)
     parser.add_argument("--save_interval", type=int, default=500)
-    parser.add_argument("--max_length", type=int, default=10240,
+    parser.add_argument("--max_length", type=int, default=4096,
                         help="Max sequence length (pad/truncate)")
     parser.add_argument("--wandb_project", type=str, default="liquid-sft-trajectory")
     parser.add_argument("--debug", action="store_true", help="Limit to 100 samples for debug")
+    parser.add_argument("--deepspeed_config", type=str, default=None,
+                        help="Path to DeepSpeed config JSON")
+    # Allow deepspeed launcher args
+    parser.add_argument("--local_rank", type=int, default=None, help="local rank from deepspeed")
     return parser.parse_args()
 
 
@@ -69,21 +74,14 @@ def collate_fn(batch, pad_token_id):
     }
 
 
-def setup_distributed():
-    local_rank = int(os.environ.get("LOCAL_RANK", 0))
-    if "RANK" in os.environ:
-        dist.init_process_group(backend="nccl")
-        global_rank = dist.get_rank()
-        world_size = dist.get_world_size()
-        torch.cuda.set_device(local_rank)
-        return local_rank, global_rank, world_size
-    else:
-        return 0, 0, 1
-
-
 def main():
     args = parse_args()
-    local_rank, global_rank, world_size = setup_distributed()
+
+    # DeepSpeed handles distributed init, local_rank is set by launcher
+    local_rank = int(os.environ.get("LOCAL_RANK", 0))
+    torch.cuda.set_device(local_rank)
+    world_size = int(os.environ.get("WORLD_SIZE", 1))
+    global_rank = int(os.environ.get("RANK", 0))
     is_main = (global_rank == 0)
 
     set_seed(args.seed)
@@ -107,7 +105,6 @@ def main():
     )
     model.resize_token_embeddings(264192)
     model.gradient_checkpointing_enable()
-    model.train()
     model = model.to(device)
 
     if is_main:
@@ -143,13 +140,33 @@ def main():
         print(f"Batch size: {args.batch_size}, Grad accum: {args.gradient_accumulation}")
         print(f"Effective batch: {args.batch_size * args.gradient_accumulation * world_size}")
 
-    # Optimizer & Scheduler
+    # Optimizer
     optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=args.lr,
         betas=(0.9, 0.95),
         weight_decay=args.weight_decay,
     )
+
+    # DeepSpeed engine
+    if args.deepspeed_config:
+        if is_main:
+            print(f"Initializing DeepSpeed with {args.deepspeed_config}")
+        with open(args.deepspeed_config) as f:
+            ds_config = json.load(f)
+        ds_config["train_micro_batch_size_per_gpu"] = args.batch_size
+        ds_config["gradient_accumulation_steps"] = args.gradient_accumulation
+        ds_config["train_batch_size"] = args.batch_size * args.gradient_accumulation * world_size
+        ds_config["zero_optimization"]["stage"] = 2
+
+        model_engine, optimizer, _, _ = deepspeed.initialize(
+            model=model,
+            optimizer=optimizer,
+            config_params=ds_config,
+            model_parameters=model.parameters(),
+        )
+    else:
+        model_engine = None
 
     total_steps = math.ceil(len(train_loader) / args.gradient_accumulation) * args.num_epochs
     warmup_steps = int(total_steps * args.warmup_ratio)
@@ -178,8 +195,6 @@ def main():
             print(f"\n=== Epoch {epoch+1}/{args.num_epochs} ===")
 
         model.train()
-        total_loss = 0.0
-        optimizer.zero_grad()
 
         pbar = tqdm(train_loader, desc=f"Epoch {epoch+1}", disable=not is_main)
         for step, batch in enumerate(pbar):
@@ -192,24 +207,29 @@ def main():
                 batch["attention_mask"] = batch["attention_mask"][:, -args.max_length:]
 
             outputs = model(**batch)
-            loss = outputs.loss / args.gradient_accumulation
-            loss.backward()
+            loss = outputs.loss
 
-            total_loss += loss.item()
+            if model_engine is not None:
+                model_engine.backward(loss)
+            else:
+                loss.backward()
 
             if (step + 1) % args.gradient_accumulation == 0:
-                torch.nn.utils.clip_grad_norm_(model.parameters(), args.max_grad_norm)
-                optimizer.step()
+                if model_engine is not None:
+                    model_engine.step()
+                else:
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), args.max_grad_norm)
+                    optimizer.step()
+                    optimizer.zero_grad()
                 scheduler.step()
-                optimizer.zero_grad()
 
                 global_step += 1
-                pbar.set_postfix({"loss": f"{loss.item()*args.gradient_accumulation:.4f}", "lr": f"{scheduler.get_last_lr()[0]:.2e}"})
+                pbar.set_postfix({"loss": f"{loss.item():.4f}", "lr": f"{scheduler.get_last_lr()[0]:.2e}"})
 
                 if is_main and global_step % args.log_interval == 0:
                     try:
                         wandb.log({
-                            "train/loss": loss.item() * args.gradient_accumulation,
+                            "train/loss": loss.item(),
                             "train/lr": scheduler.get_last_lr()[0],
                             "train/step": global_step,
                         })
@@ -218,11 +238,14 @@ def main():
 
                 if is_main and global_step % args.save_interval == 0 and global_step > 0:
                     save_path = os.path.join(args.output_dir, f"checkpoint-{global_step}")
-                    model.save_pretrained(save_path)
+                    if model_engine is not None:
+                        model_engine.save_checkpoint(save_path)
+                    else:
+                        model.save_pretrained(save_path)
                     tokenizer.save_pretrained(save_path)
                     print(f"  Saved checkpoint to {save_path}")
 
-        # End of epoch - validation
+        # End of epoch - validation (main process only)
         if is_main:
             model.eval()
             val_losses = []
@@ -247,11 +270,13 @@ def main():
             except Exception:
                 pass
 
-            # Save best
             if avg_val_loss < best_val_loss:
                 best_val_loss = avg_val_loss
                 best_path = os.path.join(args.output_dir, "best")
-                model.save_pretrained(best_path)
+                if model_engine is not None:
+                    model_engine.save_checkpoint(best_path)
+                else:
+                    model.save_pretrained(best_path)
                 tokenizer.save_pretrained(best_path)
                 print(f"  Best model saved (val_loss={best_val_loss:.4f})")
 
@@ -260,16 +285,16 @@ def main():
     # Save final
     if is_main:
         final_path = os.path.join(args.output_dir, "final")
-        model.save_pretrained(final_path)
+        if model_engine is not None:
+            model_engine.save_checkpoint(final_path)
+        else:
+            model.save_pretrained(final_path)
         tokenizer.save_pretrained(final_path)
         print(f"\nFinal model saved to {final_path}")
         try:
             wandb.finish()
         except Exception:
             pass
-
-    if world_size > 1:
-        dist.destroy_process_group()
 
 
 if __name__ == "__main__":
