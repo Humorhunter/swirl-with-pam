@@ -23,9 +23,13 @@ SFT_DATA="${DATA_ROOT}/tokenized/trajectory_sft"
 
 BATCH_SIZE="${BATCH_SIZE:-1}"
 GRAD_ACCUM="${GRAD_ACCUM:-8}"
-NUM_EPOCHS="${NUM_EPOCHS:-3}"
+NUM_EPOCHS="${NUM_EPOCHS:-1}"
 LR="${LR:-2e-5}"
 MAX_LENGTH="${MAX_LENGTH:-4096}"
+DEBUG_FLAG=""
+if [[ "${DEBUG:-0}" == "1" ]]; then
+    DEBUG_FLAG="--debug"
+fi
 
 echo "=============================================="
 echo "SFT Training: Gemma 2B Liquid"
@@ -46,4 +50,5 @@ deepspeed scripts/sft_trajectory.py \
     --gradient_accumulation "$GRAD_ACCUM" \
     --lr "$LR" \
     --max_length "$MAX_LENGTH" \
-    --deepspeed_config "$REPO_ROOT/src/grpo/ds_config_zero2.json"
+    --deepspeed_config "$REPO_ROOT/src/grpo/ds_config_zero2.json" \
+    $DEBUG_FLAG

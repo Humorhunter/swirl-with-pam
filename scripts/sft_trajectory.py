@@ -47,7 +47,7 @@ def parse_args():
     parser.add_argument("--max_grad_norm", type=float, default=1.0)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--log_interval", type=int, default=10)
-    parser.add_argument("--save_interval", type=int, default=500)
+    parser.add_argument("--save_interval", type=int, default=100)
     parser.add_argument("--max_length", type=int, default=4096,
                         help="Max sequence length (pad/truncate)")
     parser.add_argument("--wandb_project", type=str, default="liquid-sft-trajectory")
@@ -72,6 +72,64 @@ def collate_fn(batch, pad_token_id):
         "labels": padded_labels,
         "attention_mask": attention_mask,
     }
+
+
+def save_model(args, model_engine, model, tokenizer, global_step, tag="checkpoint"):
+    """Save both DeepSpeed checkpoint and HuggingFace weights."""
+    ds_path = os.path.join(args.output_dir, f"{tag}-{global_step}")
+    hf_path = os.path.join(args.output_dir, f"hf-{tag}-{global_step}")
+    try:
+        if model_engine is not None:
+            model_engine.save_checkpoint(ds_path)
+            # Also save HuggingFace format (GRPO needs this)
+            state_dict = model_engine.module.state_dict()
+            # DeepSpeed wraps state dict with extra prefixes, strip them
+            clean_state = {}
+            for k, v in state_dict.items():
+                if k.startswith("module."):
+                    clean_state[k[7:]] = v
+                else:
+                    clean_state[k] = v
+            os.makedirs(hf_path, exist_ok=True)
+            torch.save(clean_state, os.path.join(hf_path, "pytorch_model.bin"))
+            # Save config
+            model_engine.module.config.save_pretrained(hf_path)
+        else:
+            model.save_pretrained(hf_path)
+        tokenizer.save_pretrained(hf_path)
+        print(f"  Saved: {hf_path}", flush=True)
+    except Exception as e:
+        print(f"  [WARN] Save failed: {e}", flush=True)
+
+
+def save_model_best(args, model_engine, model, tokenizer):
+    """Save best model in HuggingFace format only."""
+    hf_path = os.path.join(args.output_dir, "best")
+    try:
+        if model_engine is not None:
+            unwrapped = model_engine.module
+        else:
+            unwrapped = model
+        unwrapped.save_pretrained(hf_path)
+        tokenizer.save_pretrained(hf_path)
+        print(f"  Best model saved to {hf_path}", flush=True)
+    except Exception as e:
+        print(f"  [WARN] Best save failed: {e}", flush=True)
+
+
+def save_model_final(args, model_engine, model, tokenizer):
+    """Save final model in HuggingFace format only."""
+    hf_path = os.path.join(args.output_dir, "final")
+    try:
+        if model_engine is not None:
+            unwrapped = model_engine.module
+        else:
+            unwrapped = model
+        unwrapped.save_pretrained(hf_path)
+        tokenizer.save_pretrained(hf_path)
+        print(f"  Final model saved to {hf_path}", flush=True)
+    except Exception as e:
+        print(f"  [WARN] Final save failed: {e}", flush=True)
 
 
 def main():
@@ -117,6 +175,7 @@ def main():
     dataset = load_from_disk(args.data_path)
     if args.debug:
         dataset = dataset.select(range(min(100, len(dataset))))
+        args.save_interval = 2  # Save every 2 steps in debug mode (100 samples → ~4 steps total)
 
     # Split 90/10 train/val
     ds_split = dataset.train_test_split(test_size=0.1, seed=args.seed)
@@ -249,13 +308,7 @@ def main():
                         pass
 
                 if is_main and global_step % args.save_interval == 0 and global_step > 0:
-                    save_path = os.path.join(args.output_dir, f"checkpoint-{global_step}")
-                    if model_engine is not None:
-                        model_engine.save_checkpoint(save_path)
-                    else:
-                        model.save_pretrained(save_path)
-                    tokenizer.save_pretrained(save_path)
-                    print(f"  Saved checkpoint to {save_path}")
+                    save_model(args, model_engine, model, tokenizer, global_step)
 
         # End of epoch - validation (main process only)
         if is_main:
@@ -284,25 +337,20 @@ def main():
 
             if avg_val_loss < best_val_loss:
                 best_val_loss = avg_val_loss
-                best_path = os.path.join(args.output_dir, "best")
-                if model_engine is not None:
-                    model_engine.save_checkpoint(best_path)
-                else:
-                    model.save_pretrained(best_path)
-                tokenizer.save_pretrained(best_path)
+                save_model_best(args, model_engine, model, tokenizer)
                 print(f"  Best model saved (val_loss={best_val_loss:.4f})")
 
             model.train()
 
+            # Epoch-end checkpoint
+            if is_main:
+                epoch_tag = f"epoch-{epoch+1}"
+                save_model(args, model_engine, model, tokenizer, 0, tag=epoch_tag)
+
     # Save final
     if is_main:
-        final_path = os.path.join(args.output_dir, "final")
-        if model_engine is not None:
-            model_engine.save_checkpoint(final_path)
-        else:
-            model.save_pretrained(final_path)
-        tokenizer.save_pretrained(final_path)
-        print(f"\nFinal model saved to {final_path}")
+        save_model_final(args, model_engine, model, tokenizer)
+        print(f"\nTraining complete. Final model saved.")
         try:
             wandb.finish()
         except Exception:
