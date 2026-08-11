@@ -175,7 +175,7 @@ def main():
     dataset = load_from_disk(args.data_path)
     if args.debug:
         dataset = dataset.select(range(min(100, len(dataset))))
-        args.save_interval = 2  # Save every 2 steps in debug mode (100 samples → ~4 steps total)
+        args.save_interval = 1  # Save every step in debug mode
 
     # Split 90/10 train/val
     ds_split = dataset.train_test_split(test_size=0.1, seed=args.seed)
@@ -190,8 +190,8 @@ def main():
         batch_size=args.batch_size,
         shuffle=True,
         collate_fn=lambda b: collate_fn(b, pad_token_id),
-        num_workers=2,
-        pin_memory=True,
+        num_workers=0,
+        pin_memory=False,
     )
 
     if is_main:
