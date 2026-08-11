@@ -236,6 +236,7 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
         use_cache=False,
         low_cpu_mem_usage=True,
     )
+    model.resize_token_embeddings(264192)
     if config.gradient_checkpointing:
         model.gradient_checkpointing_enable()
 

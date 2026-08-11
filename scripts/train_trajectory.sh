@@ -11,11 +11,18 @@
 #   - 约束: CONTEXT_LEN + GEN_LEN <= 8（每个 run 只有 8 条 transition）
 #   - PAM: 需用 three_body_train.py（原脚本无 PAM 支持）
 #
-# 注意: 当前环境 flash_attn GLIBC 不兼容，运行前需先解决
-#       （monkey-patch 或重编 flash_attn），此处先留命令行。
+# 注意: 新环境 GLIBC 2.35 + flash_attn 2.7.4.post1 已正常。
+# 模型已从 Liquid_V1_7B (8.56B) 替换为 Gemma 2B (2.52B, vocab 264192)。
+# GRPO 前需要先跑 SFT: bash scripts/sft_trajectory.sh
 # ==============================================================================
 
 set -euo pipefail
+
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0,1,2,3,4}"
+
+export WANDB_PROJECT="${WANDB_PROJECT:-liquid-grpo-trajectory}"
+# export WANDB_API_KEY="YOUR_WANDB_API_KEY"
+# export WANDB_HOST="https://api.wandb.ai"
 
 # 数据根路径写死，不读外部环境变量！
 # 原因: 之前 shell 里 export 了错误的 DATASET_ROOT=/home/huangyt24-srt/swirl/datasets，
@@ -26,7 +33,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PYTHONPATH="${PYTHONPATH:-}:$REPO_ROOT:$REPO_ROOT/src"
 
 CKPT_ROOT="${CKPT_ROOT:-$REPO_ROOT/rlwm-checkpoints}"
-MODEL_PATH="${MODEL_PATH:-$REPO_ROOT/models/Liquid_V1_7B}"
+MODEL_PATH="${MODEL_PATH:-$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft/final}"
 
 # ==============================================================================
 # 可配置参数（改这里即可，无需改下面的命令）
@@ -76,7 +83,7 @@ python src/grpo/train_grpo.py \
     --warmup_steps 20 \
     --lr_scheduler_type "cosine" \
     --beta 0.04 \
-    --report_to none \
+    --report_to wandb \
     --run_name ${RUN_NAME}
 
 # ==============================================================================
@@ -104,7 +111,7 @@ python src/grpo_idp/train_grpo.py \
     --warmup_steps 20 \
     --lr_scheduler_type "cosine" \
     --beta 0.04 \
-    --report_to none \
+    --report_to wandb \
     --run_name ${RUN_NAME}
 
 # ==============================================================================

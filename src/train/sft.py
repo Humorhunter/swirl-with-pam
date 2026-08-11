@@ -142,6 +142,7 @@ def main():
         trust_remote_code=True,
         attn_implementation="flash_attention_2" if model_args.use_flash_attention_2 else None,
     )
+    model.resize_token_embeddings(264192)
     
     if training_args.gradient_checkpointing:
         if global_rank == 0:

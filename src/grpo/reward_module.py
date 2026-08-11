@@ -306,11 +306,13 @@ class IDPRewardModule:
         last_error = None
         for impl in candidates:
             try:
-                return AutoModelForCausalLM.from_pretrained(
+                model = AutoModelForCausalLM.from_pretrained(
                     model_path,
                     attn_implementation=impl,
                     **load_kwargs,
                 )
+                model.resize_token_embeddings(264192)
+                return model
             except ImportError as exc:
                 last_error = exc
                 print(

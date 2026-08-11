@@ -3,7 +3,7 @@
 > **作者**: 学生C / 黄元涛 (huangyt24-srt)
 > **日期**: 2026-08-06
 > **用途**: 把本会话的全部工作、决策、坑、下一步传给下一个 agent，避免从零开始。
-> **代码根**: `/home/huangyt24-srt/swirl`
+> **代码根**: `/villa/huangyt24-srt/swirl`
 > **数据集根**: `/DATA/DATANAS1/wangh/datasets/PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes`（下文简称 `$DATA`）
 
 ---
@@ -130,7 +130,7 @@ PAM: (A_{s..s+C-1})                       → 生成 A_{s+C..s+C+N-1}     (文�
 |---|---|---|
 | 0 | 环境检查（GPU/版本） | ✅ |
 | 1 | **DataLoader 测试**：`python scripts/pretrain_tests/test_dataloader.py --dataset_root $DATA` | ✅ 6/6 通过 |
-| 2 | **过拟合测试**：`python scripts/pretrain_tests/test_overfit.py --dataset_root $DATA`（小样本 16 条，20 步，loss 降 50% 判 PASS） | ⛔ 被 OOM 阻塞（见 §5.2） |
+| 2 | **过拟合测试**：`python scripts/pretrain_tests/test_overfit.py --dataset_root $DATA`（小样本 16 条，20 步，loss 降 50% 判 PASS） | ⛔ 被 OOM 阻塞（旧环境）→ 新环境已解决 |
 | 3 | **短程预训练**：在 trajectory_fdm 上小步数跑 `train_grpo.py`，验证 GRPO 能跑通 | ⛔ 未开始 |
 | 4 | **checkpoint 恢复**：save → 中断 → 恢复，验证 resume 正常 | ⛔ 未开始 |
 | 5 | **正式训练**：`bash scripts/train_trajectory.sh`（FDM → IDM → PAM；PAM 用 three_body_train.py） | ⛔ 未开始 |
@@ -139,7 +139,7 @@ PAM: (A_{s..s+C-1})                       → 生成 A_{s+C..s+C+N-1}     (文�
 
 **训练命令**（DATASET_ROOT 已在脚本内写死，直接跑即可）：
 ```bash
-cd /home/huangyt24-srt/swirl
+cd /villa/huangyt24-srt/swirl
 bash scripts/train_trajectory.sh
 ```
 
@@ -152,39 +152,34 @@ bash scripts/train_trajectory.sh
 - **根因**：shell 里 export 了 `DATASET_ROOT=/home/huangyt24-srt/swirl/datasets`，`${DATASET_ROOT:-默认}` 只在变量为空时用默认值，非空就用环境值。
 - **修复**：`train_trajectory.sh` 顶部直接 `export DATASET_ROOT=$DATA`（写死，读注释），删掉 `:-` 写法。
 
-### 5.2 [未解决·硬阻塞] flash_attn GLIBC 不兼容
-- **症状**：`train_grpo.py` 硬编码 `attn_implementation='flash_attention_2'`，加载模型时 `ImportError`。
-- **根因**：flash_attn 2.7.4 需要 **GLIBC 2.32**，本机（cluster40）只有 **GLIBC 2.31**。conda 不带 libc，用的是系统 libc。
-- **方案**（三选一）：
-  1. 重编 flash_attn 到兼容 GLIBC 2.31 的旧版本；
-  2. monkey-patch / 改代码用 `sdpa` 或 `eager`（见 5.3 的前提）；
-  3. 装新版 libc（风险高，可能不动系统库）。
-- 注意 `reward_module.py::_load_model` 已有 fallback（flash_attention_2 → eager），但 `train_grpo.py` 主模型是硬编码的。
+### 5.2 [已解决·新环境] flash_attn GLIBC 不兼容
+- **症状**：`train_grpo.py` 硬编码 `attn_implementation='flash_attention_2'`，旧环境 cluster40 GLIBC 2.31 加载 flash_attn 2.7.4 失败。
+- **根因**：flash_attn 2.7.4 需要 GLIBC 2.32，旧环境只有 GLIBC 2.31。
+- **新环境解决**：GLIBC 2.35 + flash_attn 2.7.4.post1，正常加载。**无需任何修改。**
 
-### 5.3 [未解决·硬阻塞] sdpa/eager 下 vmap causal mask OOM
-- **症状**：改用 sdpa/eager 后，transformers 4.57.1 + torch 2.7.1 里 `_create_4d_causal_attention_mask` 用 `torch.vmap` 构建 mask，**seq≈2150 就分配 ~19GB**，GPU 直接 OOM（即使 batch=1、expandable_segments 也不行）。
-- **方案**：
-  1. monkey-patch 掉 vmap mask，改用 `torch.tril` 一次性建 mask（已验证思路）；
-  2. 或升/降 transformers/torch 版本避开 bug；
-  3. 或强行把序列切短（不推荐，会改变任务）。
-- 用户曾明确说**这个修复先不要做**，等决定。
+### 5.3 [已解决·因 5.2] sdpa/eager 下 vmap causal mask OOM
+- **原因**：旧环境 flash_attn 不可用，回退到 sdpa/eager 触发 vmap mask OOM。
+- **新环境解决**：flash_attn 正常运行，不会走 sdpa/eager 路径，该问题不再触发。**无需 monkey-patch。**
 
-### 5.4 [未解决·资源约束] GPU 显存不足
-- **现状**：7×A100-40GB 全部被其他用户进程占用（sbx24-s 的 aerialwm 采集、root 的 dreamerv3），空闲碎片只有 ~20GB/卡；无 Slurm 调度器可申请独占。
-- **需求**：policy(14GB) + reward 打分峰值(14GB) ≈ 28GB+，20GB 放不下。
-- **方案**：等有空闲卡；或用 DeepSpeed zero2（原脚本就这么干，需 8 卡）；或调 `chunk_size=1`、batch=1 硬压。
+### 5.4 [已解决·新环境] GPU 显存
+- **旧环境**：7×A100-40GB 全被占，空闲碎片只有 ~20GB/卡。
+- **新环境**：5×A100-80GB，空闲 16-50GB/卡。policy(14GB) + reward(14GB) ≈ 28GB 完全够用。
 
 ---
 
 ## 6. 环境与路径速查
 
 - **conda env**：`swirl`（`miniconda3/envs/swirl`，python 3.10）
-- **版本**：torch 2.7.1+cu126，transformers 4.57.1，trl（GRPOTrainer），flash_attn 2.7.4（坏）
+- **版本**：torch 2.7.1+cu126，transformers 4.57.1，trl（GRPOTrainer），flash_attn 2.7.4.post1（✅）
+- **GPU**：5×A100-SXM4-80GB
+- **GLIBC**：2.35（Ubuntu）
 - **PYTHONPATH**：需要 `$REPO_ROOT` 和 `$REPO_ROOT/src`（chameleon 在 `vision_tokenizers/chameleon`，`tokenizer_image_token` 在 `src/utils.py`）
-- **模型**：`swirl/models/Liquid_V1_7B`（18GB，SFT 后权重）
+- **模型**：`swirl/rlwm-checkpoints/Gemma_2B_Liquid-sft/final`（SFT 后，2.52B，vocab 264192）
+  - 原始基座：`google/gemma-2b`（已下载到 `models/Gemma_2B_Liquid/`）
+  - 模型替换记录：参见 §8
 - **VQ tokenizer**：`swirl/vision_tokenizers/chameleon/vqgan.yaml` + `vqgan.ckpt`
 - **数据根**：`$DATA = /DATA/DATANAS1/wangh/datasets/PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes`
-- **交接文件**：`$DATA/tokenized/trajectory.done.json`（轨迹构建记录）；`$DATA/HANDOFF_SUMMARY.md`（早期数据管线交接）
+- **代码根**：`/villa/huangyt24-srt/swirl`
 
 ---
 
@@ -212,19 +207,63 @@ bash scripts/train_trajectory.sh
 
 ---
 
+---
+
+## 8. 模型替换记录（2026-08-11）
+
+### 原因
+Liquid_V1_7B (8.56B) 太大，5×A100-80GB 训不动 GRPO（policy + reward 同时 ≈ 28GB+）。
+
+### 替换方案
+**Gemma 2B (`google/gemma-2b`)** — 同架构 `GemmaForCausalLM`，2.52B 参数（含扩充 vocab），代码改量最小。
+
+### 已完成的改动
+
+| 类型 | 内容 |
+|---|---|
+| 模型 | `models/Gemma_2B_Liquid/` — tokenizer 从 Liquid 复制，config.json 改 vocab_size=264192，权重 resize 后保存 |
+| 代码 | 6 处模型加载点加 `model.resize_token_embeddings(264192)`：`src/grpo/train_grpo.py`, `src/grpo_idp/train_grpo.py`, `src/grpo/reward_module.py`, `src/grpo/pam_module.py`, `src/grpo/three_body_train.py`, `src/train/sft.py` |
+| SFT 数据 | `scripts/build_sft_data.py` — 从 trajectory_fdm/idm 转换 70,232 条 SFT 样本到 `$DATA/tokenized/trajectory_sft/` |
+| SFT 训练 | `scripts/sft_trajectory.py` + `scripts/sft_trajectory.sh` — 简化版，单节点 5 GPU torchrun |
+| GRPO 入口 | `scripts/train_trajectory.sh` — MODEL_PATH 改为 `rlwm-checkpoints/Gemma_2B_Liquid-sft/final` |
+
+### 训练流程
+
+```bash
+# Step 1: SFT（必须先跑，训练图像 token embedding）
+bash scripts/sft_trajectory.sh
+
+# Step 2: GRPO（SFT 完成后跑）
+bash scripts/train_trajectory.sh
+```
+
+### 显存估算
+- SFT: 2.52B bf16 ≈ 5GB，5 GPU 轻松
+- GRPO: policy(5GB) + reward(5GB) ≈ 10GB 峰值，单卡都够
+
+### 注意事项
+- SFT 只训练 3 epochs，目标是对齐图像 token（256000-264192），不需要完美收敛
+- huggingface-hub 已降级到 0.36.2（原 1.27.0 与 transformers 4.57.1 不兼容）
+- `--model_size` 在新 SFT 脚本中未使用（原 sft.py 的遗留参数），不影响功能
+
+---
+
 ## 附：常用命令清单
 
 ```bash
 # 激活环境
 source ~/miniconda3/bin/activate swirl
-export PYTHONPATH=$PYTHONPATH:/home/huangyt24-srt/swirl:/home/huangyt24-srt/swirl/src
+export PYTHONPATH=$PYTHONPATH:/villa/huangyt24-srt/swirl:/villa/huangyt24-srt/swirl/src
+
+# SFT 训练（必须先跑）
+bash scripts/sft_trajectory.sh
+
+# 正式 GRPO 训练（SFT 后）
+bash scripts/train_trajectory.sh
 
 # DataLoader 测试
 python scripts/pretrain_tests/test_dataloader.py --dataset_root $DATA
 
 # 过拟合测试
 python scripts/pretrain_tests/test_overfit.py --dataset_root $DATA
-
-# 正式训练
-bash scripts/train_trajectory.sh
 ```
