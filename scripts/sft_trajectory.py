@@ -198,7 +198,7 @@ def main():
         model.train()
 
         pbar = tqdm(train_loader, desc=f"Epoch {epoch+1}", disable=not is_main)
-        for step, batch in enumerate(pbar):
+        for batch in pbar:
             batch = {k: v.to(device) for k, v in batch.items()}
 
             # Truncate from start to keep action labels at the end
@@ -213,20 +213,21 @@ def main():
 
             if model_engine is not None:
                 model_engine.backward(loss)
+                model_engine.step()
             else:
                 loss.backward()
-
-            if (step + 1) % args.gradient_accumulation == 0:
-                if model_engine is not None:
-                    model_engine.step()
-                else:
+                if (global_step + 1) % args.gradient_accumulation == 0:
                     torch.nn.utils.clip_grad_norm_(model.parameters(), args.max_grad_norm)
                     optimizer.step()
                     scheduler.step()
                     optimizer.zero_grad()
 
+            # Logging at accumulation boundaries
+            is_boundary = (model_engine is None and (global_step + 1) % args.gradient_accumulation == 0) or \
+                          (model_engine is not None and model_engine.is_gradient_accumulation_boundary())
+
+            if is_boundary:
                 global_step += 1
-                # Get LR from the active scheduler/optimizer
                 if model_engine is not None:
                     current_lr = model_engine.get_lr()[0] if hasattr(model_engine, 'get_lr') else args.lr
                 else:
