@@ -7,7 +7,9 @@
 # ==============================================================================
 set -euo pipefail
 
-export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0,1,2,3,4}"
+GPUS="${GPUS:-2,3,4}"
+export CUDA_VISIBLE_DEVICES="$GPUS"
+NUM_GPUS=$(echo "$GPUS" | tr ',' '\n' | wc -l)
 
 export WANDB_PROJECT="${WANDB_PROJECT:-liquid-sft-trajectory}"
 # export WANDB_API_KEY="YOUR_WANDB_API_KEY"
@@ -29,12 +31,13 @@ echo "=============================================="
 echo "SFT Training: Gemma 2B Liquid"
 echo "  Model:   $MODEL_PATH"
 echo "  Data:    $SFT_DATA"
+echo "  GPUs:    $GPUS ($NUM_GPUS cards)"
 echo "  Epochs:  $NUM_EPOCHS"
 echo "  BS:      $BATCH_SIZE x $GRAD_ACCUM accum"
 echo "  LR:      $LR"
 echo "=============================================="
 
-deepspeed --num_gpus=5 scripts/sft_trajectory.py \
+deepspeed --num_gpus="$NUM_GPUS" scripts/sft_trajectory.py \
     --model_path "$MODEL_PATH" \
     --data_path "$SFT_DATA" \
     --output_dir "$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft" \
