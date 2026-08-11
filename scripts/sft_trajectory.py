@@ -197,8 +197,11 @@ def main():
 
         model.train()
 
+        micro_step = 0
+
         pbar = tqdm(train_loader, desc=f"Epoch {epoch+1}", disable=not is_main)
         for batch in pbar:
+            micro_step += 1
             batch = {k: v.to(device) for k, v in batch.items()}
 
             # Truncate from start to keep action labels at the end
@@ -216,14 +219,14 @@ def main():
                 model_engine.step()
             else:
                 loss.backward()
-                if (global_step + 1) % args.gradient_accumulation == 0:
+                if micro_step % args.gradient_accumulation == 0:
                     torch.nn.utils.clip_grad_norm_(model.parameters(), args.max_grad_norm)
                     optimizer.step()
                     scheduler.step()
                     optimizer.zero_grad()
 
             # Logging at accumulation boundaries
-            is_boundary = (model_engine is None and (global_step + 1) % args.gradient_accumulation == 0) or \
+            is_boundary = (model_engine is None and micro_step % args.gradient_accumulation == 0) or \
                           (model_engine is not None and model_engine.is_gradient_accumulation_boundary())
 
             if is_boundary:
