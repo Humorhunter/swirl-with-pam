@@ -165,6 +165,7 @@ def main():
         ds_config["train_micro_batch_size_per_gpu"] = args.batch_size
         ds_config["gradient_accumulation_steps"] = args.gradient_accumulation
         ds_config["train_batch_size"] = args.batch_size * args.gradient_accumulation * world_size
+        ds_config["gradient_clipping"] = args.max_grad_norm
         ds_config["zero_optimization"]["stage"] = 2
 
         model_engine, optimizer, _, _ = deepspeed.initialize(
