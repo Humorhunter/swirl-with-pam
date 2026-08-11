@@ -149,6 +149,14 @@ def main():
     )
 
     # DeepSpeed engine
+    total_steps = math.ceil(len(train_loader) / args.gradient_accumulation) * args.num_epochs
+    warmup_steps = int(total_steps * args.warmup_ratio)
+    scheduler = get_cosine_schedule_with_warmup(
+        optimizer,
+        num_warmup_steps=warmup_steps,
+        num_training_steps=total_steps,
+    )
+
     if args.deepspeed_config:
         if is_main:
             print(f"Initializing DeepSpeed with {args.deepspeed_config}")
@@ -162,19 +170,12 @@ def main():
         model_engine, optimizer, _, _ = deepspeed.initialize(
             model=model,
             optimizer=optimizer,
+            lr_scheduler=scheduler,
             config_params=ds_config,
             model_parameters=model.parameters(),
         )
     else:
         model_engine = None
-
-    total_steps = math.ceil(len(train_loader) / args.gradient_accumulation) * args.num_epochs
-    warmup_steps = int(total_steps * args.warmup_ratio)
-    scheduler = get_cosine_schedule_with_warmup(
-        optimizer,
-        num_warmup_steps=warmup_steps,
-        num_training_steps=total_steps,
-    )
 
     # Wandb
     if is_main:
@@ -206,7 +207,8 @@ def main():
                 batch["labels"] = batch["labels"][:, -args.max_length:]
                 batch["attention_mask"] = batch["attention_mask"][:, -args.max_length:]
 
-            outputs = model(**batch)
+            active_model = model_engine if model_engine is not None else model
+            outputs = active_model(**batch)
             loss = outputs.loss
 
             if model_engine is not None:
@@ -220,17 +222,22 @@ def main():
                 else:
                     torch.nn.utils.clip_grad_norm_(model.parameters(), args.max_grad_norm)
                     optimizer.step()
+                    scheduler.step()
                     optimizer.zero_grad()
-                scheduler.step()
 
                 global_step += 1
-                pbar.set_postfix({"loss": f"{loss.item():.4f}", "lr": f"{scheduler.get_last_lr()[0]:.2e}"})
+                # Get LR from the active scheduler/optimizer
+                if model_engine is not None:
+                    current_lr = model_engine.get_lr()[0] if hasattr(model_engine, 'get_lr') else args.lr
+                else:
+                    current_lr = scheduler.get_last_lr()[0]
+                pbar.set_postfix({"loss": f"{loss.item():.4f}", "lr": f"{current_lr:.2e}"})
 
                 if is_main and global_step % args.log_interval == 0:
                     try:
                         wandb.log({
                             "train/loss": loss.item(),
-                            "train/lr": scheduler.get_last_lr()[0],
+                            "train/lr": current_lr,
                             "train/step": global_step,
                         })
                     except Exception:
