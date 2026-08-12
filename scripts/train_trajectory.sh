@@ -19,9 +19,10 @@
 
 set -euo pipefail
 
-GPUS="${GPUS:-3}"
+GPUS="${GPUS:-2,3,4}"
 export CUDA_VISIBLE_DEVICES="$GPUS"
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+NUM_GPUS=$(echo "$GPUS" | tr ',' '\n' | wc -l)
 
 echo "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
 
@@ -59,7 +60,13 @@ WINDOWS_PER_RUN=$((8 - CONTEXT_LEN - GEN_LEN + 1))
 echo "=============================================="
 echo "训练配置: CONTEXT_LEN=${CONTEXT_LEN}, GEN_LEN=${GEN_LEN}"
 echo "每 run 窗口数: ${WINDOWS_PER_RUN}"
+echo "GPUs: $GPUS ($NUM_GPUS cards)"
 echo "=============================================="
+
+LAUNCHER="torchrun --nproc_per_node=$NUM_GPUS"
+if [[ "$NUM_GPUS" -eq 1 ]]; then
+    LAUNCHER="python"
+fi
 
 mkdir -p logs
 
@@ -68,7 +75,7 @@ mkdir -p logs
 # ==============================================================================
 echo "===== [1/3] FDM 训练 (trajectory_fdm, gen_len=${GEN_LEN}) ====="
 RUN_NAME=Gemma_2B-trajectory-fdm-ctx${CONTEXT_LEN}-gen${GEN_LEN}
-python src/grpo/train_grpo.py \
+$LAUNCHER src/grpo/train_grpo.py \
     --model_name_or_path ${MODEL_PATH} \
     --dataset_paths \
         ${DATASET_ROOT}/tokenized/trajectory_fdm/train/hf_dataset \
@@ -97,7 +104,7 @@ python src/grpo/train_grpo.py \
 # ==============================================================================
 echo "===== [2/3] IDM 训练 (trajectory_idm) ====="
 RUN_NAME=Gemma_2B-trajectory-idm-ctx${CONTEXT_LEN}-gen${GEN_LEN}
-python src/grpo_idp/train_grpo.py \
+$LAUNCHER src/grpo_idp/train_grpo.py \
     --model_name_or_path ${MODEL_PATH} \
     --dataset_paths \
         ${DATASET_ROOT}/tokenized/trajectory_idm/train/hf_dataset \
