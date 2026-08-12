@@ -48,7 +48,7 @@ class ThreeBodyConfig:
     steps_per_phase: int = field(default=100, metadata={"help": "Training steps per phase"})
     per_device_batch_size: int = field(default=1)
     num_generations: int = field(default=8)
-    chunk_size: int = field(default=2)
+    chunk_size: int = field(default=4)
     learning_rate: float = field(default=1e-6)
     beta: float = field(default=0.04)
     gen_len: int = field(default=2, metadata={"help": "Number of future frames FDM generates"})
@@ -84,7 +84,7 @@ def create_grpo_config(output_dir: str, steps: int, lr: float, beta: float,
         gen_len: int = gen_len
         logging_steps: int = 1
         save_steps: int = steps
-        report_to: str = "none"
+        report_to: str = "wandb"
         use_vllm: bool = False
         bf16: bool = True
         gradient_checkpointing: bool = True
@@ -287,7 +287,7 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
         logging_steps=1,
         save_steps=config.steps_per_phase,
         save_total_limit=2,
-        report_to="none",
+        report_to="wandb",
         bf16=True,
         gradient_checkpointing=config.gradient_checkpointing,
         dataloader_num_workers=1,
