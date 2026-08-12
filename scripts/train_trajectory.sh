@@ -12,13 +12,14 @@
 #   - PAM: 需用 three_body_train.py（原脚本无 PAM 支持）
 #
 # 注意: 新环境 GLIBC 2.35 + flash_attn 2.7.4.post1 已正常。
-# 模型已从 Liquid_V1_7B (8.56B) 替换为 Gemma 2B (2.52B, vocab 264192)。
-# GRPO 前需要先跑 SFT: bash scripts/sft_trajectory.sh
+# 模型: Gemma 2B Liquid (2.52B, vocab 264192), 已 SFT。
+# SFT checkpoint: rlwm-checkpoints/Gemma_2B_Liquid-sft/final/
+# GRPO 单个 GPU 即可跑 (policy 5GB + reward 5GB ≈ 10GB 峰值)
 # ==============================================================================
 
 set -euo pipefail
 
-export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0,1,2,3,4}"
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-3}"
 
 export WANDB_PROJECT="${WANDB_PROJECT:-liquid-grpo-trajectory}"
 # export WANDB_API_KEY="YOUR_WANDB_API_KEY"
@@ -62,7 +63,7 @@ mkdir -p logs
 # 1. FDM 训练 — 给定 CONTEXT_LEN 帧历史+动作，预测 GEN_LEN 帧未来
 # ==============================================================================
 echo "===== [1/3] FDM 训练 (trajectory_fdm, gen_len=${GEN_LEN}) ====="
-RUN_NAME=Liquid_V1_7B-trajectory-fdm-ctx${CONTEXT_LEN}-gen${GEN_LEN}
+RUN_NAME=Gemma_2B-trajectory-fdm-ctx${CONTEXT_LEN}-gen${GEN_LEN}
 python src/grpo/train_grpo.py \
     --model_name_or_path ${MODEL_PATH} \
     --dataset_paths \
@@ -91,7 +92,7 @@ python src/grpo/train_grpo.py \
 #    （IDM 是文本生成，gen_len 不参与，无需传）
 # ==============================================================================
 echo "===== [2/3] IDM 训练 (trajectory_idm) ====="
-RUN_NAME=Liquid_V1_7B-trajectory-idm-ctx${CONTEXT_LEN}-gen${GEN_LEN}
+RUN_NAME=Gemma_2B-trajectory-idm-ctx${CONTEXT_LEN}-gen${GEN_LEN}
 python src/grpo_idp/train_grpo.py \
     --model_name_or_path ${MODEL_PATH} \
     --dataset_paths \
