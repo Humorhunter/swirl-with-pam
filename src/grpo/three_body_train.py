@@ -51,6 +51,7 @@ class ThreeBodyConfig:
     chunk_size: int = field(default=4)
     learning_rate: float = field(default=1e-6)
     beta: float = field(default=0.04)
+    gradient_checkpointing: bool = field(default=True)
     gen_len: int = field(default=2, metadata={"help": "Number of future frames FDM generates"})
 
     # 路径
