@@ -19,7 +19,11 @@
 
 set -euo pipefail
 
-export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-3}"
+GPUS="${GPUS:-3}"
+export CUDA_VISIBLE_DEVICES="$GPUS"
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+echo "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
 
 export WANDB_PROJECT="${WANDB_PROJECT:-liquid-grpo-trajectory}"
 # export WANDB_API_KEY="YOUR_WANDB_API_KEY"

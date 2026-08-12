@@ -109,6 +109,7 @@ def main():
 
     local_rank = int(os.environ.get("LOCAL_RANK", 0))
     device = torch.device(f"cuda:{local_rank}")
+    torch.cuda.set_device(local_rank)
 
     print("Initializing FDP Reward Module...")
     reward_module = FDPRewardModule(
