@@ -203,6 +203,8 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
     local_rank = int(os.environ.get("LOCAL_RANK", 0))
     global_rank = int(os.environ.get("RANK", 0))
 
+    print(f"[DEBUG] rank={global_rank} local_rank={local_rank} CUDA_VISIBLE={os.environ.get('CUDA_VISIBLE_DEVICES')} cuda:{local_rank} count={torch.cuda.device_count()}", flush=True)
+
     # load dataset
     if global_rank == 0:
         tracker.log(f"Loading datasets for {phase} from {dataset_paths}")
@@ -314,8 +316,8 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
     trainer.train()
 
     # save model
+    final_dir = output_dir / "final"
     if global_rank == 0:
-        final_dir = output_dir / "final"
         trainer.save_model(str(final_dir))
         tokenizer.save_pretrained(str(final_dir))
         tracker.log(f"Saved {phase.upper()} checkpoint to {final_dir}")
