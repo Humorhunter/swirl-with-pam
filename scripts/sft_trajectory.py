@@ -74,62 +74,39 @@ def collate_fn(batch, pad_token_id):
     }
 
 
-def save_model(args, model_engine, model, tokenizer, global_step, tag="checkpoint"):
-    """Save both DeepSpeed checkpoint and HuggingFace weights."""
-    ds_path = os.path.join(args.output_dir, f"{tag}-{global_step}")
-    hf_path = os.path.join(args.output_dir, f"hf-{tag}-{global_step}")
-    try:
-        if model_engine is not None:
-            model_engine.save_checkpoint(ds_path)
-            # Also save HuggingFace format (GRPO needs this)
-            state_dict = model_engine.module.state_dict()
-            # DeepSpeed wraps state dict with extra prefixes, strip them
-            clean_state = {}
-            for k, v in state_dict.items():
-                if k.startswith("module."):
-                    clean_state[k[7:]] = v
-                else:
-                    clean_state[k] = v
-            os.makedirs(hf_path, exist_ok=True)
-            torch.save(clean_state, os.path.join(hf_path, "pytorch_model.bin"))
-            # Save config
-            model_engine.module.config.save_pretrained(hf_path)
-        else:
-            model.save_pretrained(hf_path)
-        tokenizer.save_pretrained(hf_path)
-        print(f"  Saved: {hf_path}", flush=True)
-    except Exception as e:
-        print(f"  [WARN] Save failed: {e}", flush=True)
-
-
-def save_model_best(args, model_engine, model, tokenizer):
-    """Save best model in HuggingFace format only."""
+def save_model_best(args, model_engine, model, tokenizer, is_main):
+    """Save best model in HuggingFace format. All ranks must call this."""
     hf_path = os.path.join(args.output_dir, "best")
     try:
-        if model_engine is not None:
-            unwrapped = model_engine.module
-        else:
-            unwrapped = model
-        unwrapped.save_pretrained(hf_path)
-        tokenizer.save_pretrained(hf_path)
-        print(f"  Best model saved to {hf_path}", flush=True)
+        unwrapped = model_engine.module if model_engine is not None else model
+        # All ranks gather the state dict (NCCL operation)
+        state_dict = unwrapped.state_dict()
+        if is_main:
+            os.makedirs(hf_path, exist_ok=True)
+            torch.save(state_dict, os.path.join(hf_path, "pytorch_model.bin"))
+            unwrapped.config.save_pretrained(hf_path)
+            tokenizer.save_pretrained(hf_path)
+            print(f"  Best model saved to {hf_path}", flush=True)
     except Exception as e:
-        print(f"  [WARN] Best save failed: {e}", flush=True)
+        if is_main:
+            print(f"  [WARN] Best save failed: {e}", flush=True)
 
 
-def save_model_final(args, model_engine, model, tokenizer):
-    """Save final model in HuggingFace format only."""
+def save_model_final(args, model_engine, model, tokenizer, is_main):
+    """Save final model in HuggingFace format. All ranks must call this."""
     hf_path = os.path.join(args.output_dir, "final")
     try:
-        if model_engine is not None:
-            unwrapped = model_engine.module
-        else:
-            unwrapped = model
-        unwrapped.save_pretrained(hf_path)
-        tokenizer.save_pretrained(hf_path)
-        print(f"  Final model saved to {hf_path}", flush=True)
+        unwrapped = model_engine.module if model_engine is not None else model
+        state_dict = unwrapped.state_dict()
+        if is_main:
+            os.makedirs(hf_path, exist_ok=True)
+            torch.save(state_dict, os.path.join(hf_path, "pytorch_model.bin"))
+            unwrapped.config.save_pretrained(hf_path)
+            tokenizer.save_pretrained(hf_path)
+            print(f"  Final model saved to {hf_path}", flush=True)
     except Exception as e:
-        print(f"  [WARN] Final save failed: {e}", flush=True)
+        if is_main:
+            print(f"  [WARN] Final save failed: {e}", flush=True)
 
 
 def main():
@@ -175,7 +152,6 @@ def main():
     dataset = load_from_disk(args.data_path)
     if args.debug:
         dataset = dataset.select(range(min(100, len(dataset))))
-        args.save_interval = 1  # Save every step in debug mode
 
     # Split 90/10 train/val
     ds_split = dataset.train_test_split(test_size=0.1, seed=args.seed)
@@ -249,7 +225,6 @@ def main():
 
     # Training loop
     global_step = 0
-    best_val_loss = float("inf")
 
     for epoch in range(args.num_epochs):
         if is_main:
@@ -307,10 +282,16 @@ def main():
                     except Exception:
                         pass
 
-                if is_main and global_step % args.save_interval == 0 and global_step > 0:
-                    save_model(args, model_engine, model, tokenizer, global_step)
+                if global_step % args.save_interval == 0 and global_step > 0:
+                    # DeepSpeed save (all ranks participate via NCCL)
+                    if model_engine is not None:
+                        ds_path = os.path.join(args.output_dir, f"checkpoint-{global_step}")
+                        model_engine.save_checkpoint(ds_path)
+                        if is_main:
+                            tokenizer.save_pretrained(ds_path)
+                            print(f"  Saved DS checkpoint to {ds_path}", flush=True)
 
-        # End of epoch - validation (main process only)
+        # End of epoch — validation (main only), then save (all ranks)
         if is_main:
             model.eval()
             val_losses = []
@@ -324,32 +305,26 @@ def main():
                         batch = {k: v[:, -args.max_length:].to(device) for k, v in batch.items()}
                     else:
                         batch = {k: v.to(device) for k, v in batch.items()}
-                    out = model(**batch)
+                    if model_engine is not None:
+                        out = model_engine.module(**batch)
+                    else:
+                        out = model(**batch)
                     val_losses.append(out.loss.item())
 
             avg_val_loss = sum(val_losses) / len(val_losses)
             print(f"  Val loss: {avg_val_loss:.4f}")
-
             try:
                 wandb.log({"val/loss": avg_val_loss, "val/epoch": epoch})
             except Exception:
                 pass
 
-            if avg_val_loss < best_val_loss:
-                best_val_loss = avg_val_loss
-                save_model_best(args, model_engine, model, tokenizer)
-                print(f"  Best model saved (val_loss={best_val_loss:.4f})")
+        # Epoch-end HuggingFace save (all ranks must participate in NCCL all_gather)
+        save_model_final(args, model_engine, model, tokenizer, is_main)
+        model.train()
 
-            model.train()
-
-            # Epoch-end checkpoint
-            if is_main:
-                epoch_tag = f"epoch-{epoch+1}"
-                save_model(args, model_engine, model, tokenizer, 0, tag=epoch_tag)
-
-    # Save final
+    # Save final (all ranks participate)
+    save_model_final(args, model_engine, model, tokenizer, is_main)
     if is_main:
-        save_model_final(args, model_engine, model, tokenizer)
         print(f"\nTraining complete. Final model saved.")
         try:
             wandb.finish()

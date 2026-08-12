@@ -7,7 +7,7 @@
 # ==============================================================================
 set -euo pipefail
 
-GPUS="${GPUS:-3}"
+GPUS="${GPUS:-2,3,4}"
 export CUDA_VISIBLE_DEVICES="$GPUS"
 NUM_GPUS=$(echo "$GPUS" | tr ',' '\n' | wc -l)
 
@@ -41,28 +41,14 @@ echo "  BS:      $BATCH_SIZE x $GRAD_ACCUM accum"
 echo "  LR:      $LR"
 echo "=============================================="
 
-if [[ "$NUM_GPUS" -eq 1 ]]; then
-    # Single GPU: no deepspeed, no --deepspeed_config
-    python scripts/sft_trajectory.py \
-        --model_path "$MODEL_PATH" \
-        --data_path "$SFT_DATA" \
-        --output_dir "$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft" \
-        --num_epochs "$NUM_EPOCHS" \
-        --batch_size "$BATCH_SIZE" \
-        --gradient_accumulation "$GRAD_ACCUM" \
-        --lr "$LR" \
-        --max_length "$MAX_LENGTH" \
-        $DEBUG_FLAG
-else
-    deepspeed scripts/sft_trajectory.py \
-        --model_path "$MODEL_PATH" \
-        --data_path "$SFT_DATA" \
-        --output_dir "$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft" \
-        --num_epochs "$NUM_EPOCHS" \
-        --batch_size "$BATCH_SIZE" \
-        --gradient_accumulation "$GRAD_ACCUM" \
-        --lr "$LR" \
-        --max_length "$MAX_LENGTH" \
-        --deepspeed_config "$REPO_ROOT/src/grpo/ds_config_zero2.json" \
-        $DEBUG_FLAG
-fi
+deepspeed scripts/sft_trajectory.py \
+    --model_path "$MODEL_PATH" \
+    --data_path "$SFT_DATA" \
+    --output_dir "$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft" \
+    --num_epochs "$NUM_EPOCHS" \
+    --batch_size "$BATCH_SIZE" \
+    --gradient_accumulation "$GRAD_ACCUM" \
+    --lr "$LR" \
+    --max_length "$MAX_LENGTH" \
+    --deepspeed_config "$REPO_ROOT/src/grpo/ds_config_zero2.json" \
+    $DEBUG_FLAG
