@@ -25,7 +25,7 @@ class LiquidImageTokenLogitsProcessor(LogitsProcessor):
 
 
 class LiquidGRPOTrainer(GRPOTrainer):
-    def __init__(self, processing_class, reward_funcs, gen_len=1,
+    def __init__(self, processing_class, reward_funcs, gen_len=1, chunk_size=None,
                  data_collator: Optional[DataCollator] = None, **kwargs):
         if "args" in kwargs:
             kwargs["args"].use_vllm = False
@@ -38,6 +38,7 @@ class LiquidGRPOTrainer(GRPOTrainer):
         self.ref_model_provider = reward_funcs[0] if isinstance(reward_funcs, list) else reward_funcs
         self.image_token_length = 1024
         self.gen_len = gen_len
+        self.chunk_size = chunk_size if chunk_size is not None else getattr(self.args, "chunk_size", 2)
 
         self.image_logits_processor = LogitsProcessorList([
             LiquidImageTokenLogitsProcessor(start_idx=256000, token_count=8192)
@@ -79,7 +80,7 @@ class LiquidGRPOTrainer(GRPOTrainer):
 
         batch_size = prompt_ids.shape[0]
         num_generations = self.num_generations
-        chunk_size = getattr(self.args, "chunk_size", 2)
+        chunk_size = self.chunk_size
 
         all_completion_ids = []
         all_completion_log_probs = []

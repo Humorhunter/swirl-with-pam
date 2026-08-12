@@ -308,6 +308,7 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
         reward_funcs=reward_modules,
         data_collator=data_collator,
         gen_len=config.gen_len if phase == "fdm" else 1,
+        chunk_size=config.chunk_size,
     )
 
     if global_rank == 0:
