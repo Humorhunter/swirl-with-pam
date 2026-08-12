@@ -41,7 +41,7 @@ CONTEXT_LEN="${CONTEXT_LEN:-3}"
 GEN_LEN="${GEN_LEN:-2}"
 NUM_ITERATIONS="${NUM_ITERATIONS:-10}"
 STEPS_PER_PHASE="${STEPS_PER_PHASE:-50}"
-CHUNK_SIZE="${CHUNK_SIZE:-1}"   # batch=4 时用 1 控制峰值显存
+CHUNK_SIZE="${CHUNK_SIZE:-2}"   # 每次生成 2 个 completion
 NUM_GENERATIONS="${NUM_GENERATIONS:-4}"  # >=2; per_device_batch * NUM_GPUS % NUM_GEN == 0
 
 if (( CONTEXT_LEN + GEN_LEN > 8 )); then
@@ -82,6 +82,6 @@ $LAUNCHER src/grpo/three_body_train.py \
     --learning_rate 1e-6 \
     --beta 0.04 \
     --gen_len ${GEN_LEN} \
-    --per_device_batch_size 4
+    --per_device_batch_size 2
 
 echo "===== 训练完成 ====="
