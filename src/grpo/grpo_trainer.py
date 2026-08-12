@@ -194,9 +194,6 @@ class LiquidGRPOTrainer(GRPOTrainer):
         if self.accelerator.is_main_process:
             self._metrics["train"]["reward_mean"].append(rewards.mean().item())
             self._metrics["train"]["reward_std"].append(std_rewards.mean().item())
-            if self.state.global_step % self.args.logging_steps == 0:
-                print(
-                    f"[Rollout Debug] Reward: {rewards[0].item():.4f} | First 10 Tokens: {completion_ids[0, :10].tolist()}")
 
         return {
             "prompt_ids": repeated_prompt_ids,
