@@ -84,10 +84,6 @@ class LiquidGRPOTrainer(GRPOTrainer):
         all_completion_ids = []
         all_completion_log_probs = []
 
-
-        self.ref_model_provider.to_cpu()
-        torch.cuda.empty_cache()
-
         unwrapped_model = self.accelerator.unwrap_model(self.model)
 
         was_training = unwrapped_model.training
@@ -155,9 +151,6 @@ class LiquidGRPOTrainer(GRPOTrainer):
             for _ in range(num_generations):
                 repeated_actions.append(action)
 
-
-        self.ref_model_provider.to_device()
-
         all_ref_log_probs = []
         all_rewards = []
         total_items = len(completion_ids)
@@ -190,8 +183,6 @@ class LiquidGRPOTrainer(GRPOTrainer):
 
         rewards = torch.cat(all_rewards, dim=0)
         ref_log_probs = torch.cat(all_ref_log_probs, dim=0)
-
-        self.ref_model_provider.to_cpu()
 
 
         rewards_reshaped = rewards.view(batch_size, num_generations)
