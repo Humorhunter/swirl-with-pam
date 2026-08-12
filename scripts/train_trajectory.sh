@@ -19,10 +19,11 @@
 
 set -euo pipefail
 
-GPUS="${GPUS:-2,3,4}"
-export CUDA_VISIBLE_DEVICES="$GPUS"
-export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-NUM_GPUS=$(echo "$GPUS" | tr ',' '\n' | wc -l)
+# ---- 改卡改这里 (不会被环境变量覆盖) ----
+TRAIN_GPUS=2
+# ---- 改卡改这里 ----
+export CUDA_VISIBLE_DEVICES="$TRAIN_GPUS"
+NUM_GPUS=$(echo "$TRAIN_GPUS" | tr ',' '\n' | wc -l)
 
 export WANDB_PROJECT="${WANDB_PROJECT:-liquid-grpo-trajectory}"
 
@@ -41,7 +42,7 @@ GEN_LEN="${GEN_LEN:-2}"
 NUM_ITERATIONS="${NUM_ITERATIONS:-10}"
 STEPS_PER_PHASE="${STEPS_PER_PHASE:-50}"
 CHUNK_SIZE="${CHUNK_SIZE:-4}"
-NUM_GENERATIONS="${NUM_GENERATIONS:-4}"
+NUM_GENERATIONS="${NUM_GENERATIONS:-2}"  # TRL needs >=2; per_device_batch * NUM_GPUS % NUM_GEN == 0
 
 if (( CONTEXT_LEN + GEN_LEN > 8 )); then
     echo "错误: CONTEXT_LEN(${CONTEXT_LEN}) + GEN_LEN(${GEN_LEN}) > 8"
@@ -52,7 +53,7 @@ WINDOWS_PER_RUN=$((8 - CONTEXT_LEN - GEN_LEN + 1))
 echo "=============================================="
 echo "三体互推 GRPO: Gemma 2B"
 echo "  Model:       $MODEL_PATH"
-echo "  GPUs:        $GPUS ($NUM_GPUS cards)"
+echo "  GPUs:        $TRAIN_GPUS ($NUM_GPUS cards)"
 echo "  Iterations:  $NUM_ITERATIONS"
 echo "  Steps/phase: $STEPS_PER_PHASE"
 echo "  Chunk:       $CHUNK_SIZE x $NUM_GENERATIONS gen"
@@ -81,6 +82,6 @@ $LAUNCHER src/grpo/three_body_train.py \
     --learning_rate 1e-6 \
     --beta 0.04 \
     --gen_len ${GEN_LEN} \
-    --per_device_batch_size 1
+    --per_device_batch_size 2
 
 echo "===== 训练完成 ====="
