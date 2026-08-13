@@ -125,14 +125,19 @@ class LiquidGRPOTrainer(GRPOTrainer):
                     full_ids = gen_outputs.sequences
                     completion_ids = full_ids[:, prompt_ids.shape[1]:]
 
-                    step_logits = torch.stack(gen_outputs.logits, dim=1)
-                    log_probs = F.log_softmax(step_logits, dim=-1)
-                    token_log_probs = torch.gather(log_probs, 2, completion_ids.unsqueeze(-1)).squeeze(-1)
+                    # Memory-efficient log-prob: process one step at a time, avoid
+                    # materializing [batch, seq, vocab] (huge for 264192 vocab).
+                    token_log_probs_list = []
+                    for step_logit, step_token in zip(gen_outputs.logits, completion_ids.transpose(0, 1)):
+                        lp = F.log_softmax(step_logit.float(), dim=-1)
+                        tok = lp.gather(1, step_token.unsqueeze(-1)).squeeze(-1)
+                        token_log_probs_list.append(tok)
+                    token_log_probs = torch.stack(token_log_probs_list, dim=1)
 
                     all_completion_ids.append(completion_ids)
                     all_completion_log_probs.append(token_log_probs)
 
-                    del gen_outputs, step_logits, full_ids
+                    del gen_outputs, full_ids, token_log_probs_list
             except Exception as e:
                 if was_training: unwrapped_model.train()
                 raise e
