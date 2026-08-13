@@ -20,7 +20,7 @@
 set -euo pipefail
 
 # ---- 改卡改这里 (不会被环境变量覆盖) ----
-TRAIN_GPUS=1,2,3
+TRAIN_GPUS=2,3
 # ---- 改卡改这里 ----
 export CUDA_VISIBLE_DEVICES="$TRAIN_GPUS"
 NUM_GPUS=$(echo "$TRAIN_GPUS" | tr ',' '\n' | wc -l)
@@ -65,6 +65,7 @@ if [[ "$NUM_GPUS" -eq 1 ]]; then
     LAUNCHER="python"
 fi
 
+cd "$REPO_ROOT"
 mkdir -p logs
 
 echo "===== Three-Body Mutual Training ====="
@@ -82,6 +83,6 @@ $LAUNCHER src/grpo/three_body_train.py \
     --learning_rate 1e-6 \
     --beta 0.04 \
     --gen_len ${GEN_LEN} \
-    --per_device_batch_size 4
+    --per_device_batch_size 2
 
 echo "===== 训练完成 ====="
