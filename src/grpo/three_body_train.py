@@ -296,6 +296,7 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
         dataloader_num_workers=1,
         warmup_steps=10,
         lr_scheduler_type="constant",
+        optim="adafactor",
         run_name=output_subdir,
     )
 
