@@ -42,7 +42,7 @@ GEN_LEN="${GEN_LEN:-2}"
 NUM_ITERATIONS="${NUM_ITERATIONS:-10}"
 STEPS_PER_PHASE="${STEPS_PER_PHASE:-50}"
 CHUNK_SIZE="${CHUNK_SIZE:-1}"   # batch=4 时必须 1，控制生成 logits 峰值显存
-NUM_GENERATIONS="${NUM_GENERATIONS:-4}"  # >=2; per_device_batch * NUM_GPUS % NUM_GEN == 0
+NUM_GENERATIONS="${NUM_GENERATIONS:-2}"  # >=2; per_device_batch * NUM_GPUS % NUM_GEN == 0
 
 if (( CONTEXT_LEN + GEN_LEN > 8 )); then
     echo "错误: CONTEXT_LEN(${CONTEXT_LEN}) + GEN_LEN(${GEN_LEN}) > 8"
