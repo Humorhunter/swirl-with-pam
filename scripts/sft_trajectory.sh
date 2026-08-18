@@ -23,7 +23,8 @@ SFT_DATA="${DATA_ROOT}/tokenized/trajectory_sft_v2"
 
 BATCH_SIZE="${BATCH_SIZE:-1}"
 GRAD_ACCUM="${GRAD_ACCUM:-8}"
-NUM_EPOCHS="${NUM_EPOCHS:-1}"
+NUM_EPOCHS="${NUM_EPOCHS:-5}"
+MAX_STEPS="${MAX_STEPS:-500}"
 LR="${LR:-2e-5}"
 MAX_LENGTH="${MAX_LENGTH:-8192}"  # FDM v2 sequences ~5500 tokens
 DEBUG_FLAG=""
@@ -46,6 +47,7 @@ deepspeed --master_port=$((29500 + RANDOM % 10000)) scripts/sft_trajectory.py \
     --data_path "$SFT_DATA" \
     --output_dir "$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft-v2" \
     --num_epochs "$NUM_EPOCHS" \
+    --max_steps "$MAX_STEPS" \
     --batch_size "$BATCH_SIZE" \
     --gradient_accumulation "$GRAD_ACCUM" \
     --lr "$LR" \

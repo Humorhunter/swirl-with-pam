@@ -39,6 +39,8 @@ def parse_args():
     parser.add_argument("--data_path", type=str, required=True)
     parser.add_argument("--output_dir", type=str, default="rlwm-checkpoints/Gemma_2B_Liquid-sft")
     parser.add_argument("--num_epochs", type=int, default=3)
+    parser.add_argument("--max_steps", type=int, default=-1,
+                        help="Max optimizer steps (overrides num_epochs if >0)")
     parser.add_argument("--batch_size", type=int, default=1)
     parser.add_argument("--gradient_accumulation", type=int, default=8)
     parser.add_argument("--lr", type=float, default=2e-5)
@@ -47,7 +49,7 @@ def parse_args():
     parser.add_argument("--max_grad_norm", type=float, default=1.0)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--log_interval", type=int, default=10)
-    parser.add_argument("--save_interval", type=int, default=100)
+    parser.add_argument("--save_interval", type=int, default=50)
     parser.add_argument("--max_length", type=int, default=4096,
                         help="Max sequence length (pad/truncate)")
     parser.add_argument("--wandb_project", type=str, default="liquid-sft-trajectory")
@@ -237,6 +239,13 @@ def main():
         pbar = tqdm(train_loader, desc=f"Epoch {epoch+1}", disable=not is_main)
         for batch in pbar:
             micro_step += 1
+
+            # Check max_steps
+            if args.max_steps > 0 and global_step >= args.max_steps:
+                if is_main:
+                    print(f"\nReached max_steps={args.max_steps}, stopping.")
+                break
+
             batch = {k: v.to(device) for k, v in batch.items()}
 
             # Truncate from start to keep action labels at the end
@@ -321,6 +330,9 @@ def main():
         # Epoch-end HuggingFace save (all ranks must participate in NCCL all_gather)
         save_model_final(args, model_engine, model, tokenizer, is_main)
         model.train()
+
+        if args.max_steps > 0 and global_step >= args.max_steps:
+            break
 
     # Save final (all ranks participate)
     save_model_final(args, model_engine, model, tokenizer, is_main)
