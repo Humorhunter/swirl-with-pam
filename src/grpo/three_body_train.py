@@ -53,6 +53,7 @@ class ThreeBodyConfig:
     beta: float = field(default=0.04)
     gradient_checkpointing: bool = field(default=True)
     gen_len: int = field(default=2, metadata={"help": "Number of future frames FDM generates"})
+    start_phase: str = field(default="fdm", metadata={"help": "Phase to start from: fdm, idm, or pam"})
 
     # 路径
     fdm_checkpoint: Optional[str] = field(default=None)
@@ -338,13 +339,19 @@ def main():
         tracker.iteration = iteration
         tracker.log(f"=== Iteration {iteration + 1}/{config.num_iterations} ===")
 
-        # Phase A: Train FDM
-        new_fdm = train_phase(config, "fdm", tracker)
-        config.fdm_checkpoint = new_fdm
+        # Phase A: Train FDM (skip if start_phase is later)
+        if config.start_phase in ("fdm",):
+            new_fdm = train_phase(config, "fdm", tracker)
+            config.fdm_checkpoint = new_fdm
+        else:
+            tracker.log(f"Skipping FDM (start_phase={config.start_phase})")
 
-        # Phase B: Train IDM
-        new_idm = train_phase(config, "idm", tracker)
-        config.idm_checkpoint = new_idm
+        # Phase B: Train IDM (skip if start_phase is later)
+        if config.start_phase in ("fdm", "idm"):
+            new_idm = train_phase(config, "idm", tracker)
+            config.idm_checkpoint = new_idm
+        else:
+            tracker.log(f"Skipping IDM (start_phase={config.start_phase})")
 
         # Phase C: Train PAM
         new_pam = train_phase(config, "pam", tracker)

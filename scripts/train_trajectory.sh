@@ -71,6 +71,8 @@ mkdir -p logs
 echo "===== Three-Body Mutual Training ====="
 $LAUNCHER src/grpo/three_body_train.py \
     --base_model_path ${MODEL_PATH} \
+    --fdm_checkpoint ${CKPT_ROOT}/three_body_trajectory/fdm_iter0/final \
+    --idm_checkpoint ${CKPT_ROOT}/three_body_trajectory/idm_iter0/final \
     --fdm_dataset_paths ${DATASET_ROOT}/tokenized/trajectory_fdm/train/hf_dataset \
     --idm_dataset_paths ${DATASET_ROOT}/tokenized/trajectory_idm/train/hf_dataset \
     --pam_dataset_paths ${DATASET_ROOT}/tokenized/trajectory_pam/train/hf_dataset \
@@ -83,6 +85,7 @@ $LAUNCHER src/grpo/three_body_train.py \
     --learning_rate 1e-6 \
     --beta 0.04 \
     --gen_len ${GEN_LEN} \
-    --per_device_batch_size 2
+    --per_device_batch_size 2 \
+    --start_phase pam
 
 echo "===== 训练完成 ====="
