@@ -7,7 +7,7 @@
 # ==============================================================================
 set -euo pipefail
 
-GPUS="${GPUS:-2,3,4}"
+GPUS="${GPUS:-0}"
 export CUDA_VISIBLE_DEVICES="$GPUS"
 NUM_GPUS=$(echo "$GPUS" | tr ',' '\n' | wc -l)
 
@@ -41,7 +41,7 @@ echo "  BS:      $BATCH_SIZE x $GRAD_ACCUM accum"
 echo "  LR:      $LR"
 echo "=============================================="
 
-deepspeed scripts/sft_trajectory.py \
+deepspeed --master_port=$((29500 + RANDOM % 10000)) scripts/sft_trajectory.py \
     --model_path "$MODEL_PATH" \
     --data_path "$SFT_DATA" \
     --output_dir "$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft-v2" \
