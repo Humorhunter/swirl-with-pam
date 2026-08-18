@@ -32,7 +32,7 @@ export PYTHONPATH="${PYTHONPATH:-}:$REPO_ROOT:$REPO_ROOT/src"
 
 export DATASET_ROOT=/DATA/DATANAS1/wangh/datasets/PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes
 CKPT_ROOT="${CKPT_ROOT:-$REPO_ROOT/rlwm-checkpoints}"
-MODEL_PATH="${MODEL_PATH:-$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft/final}"
+MODEL_PATH="${MODEL_PATH:-$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft-v2/final}"
 
 # ==============================================================================
 # 可配置参数

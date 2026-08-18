@@ -19,13 +19,13 @@ export PYTHONPATH="${PYTHONPATH:-}:$REPO_ROOT:$REPO_ROOT/src"
 
 DATA_ROOT=/DATA/DATANAS1/wangh/datasets/PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes
 MODEL_PATH="${MODEL_PATH:-$REPO_ROOT/models/Gemma_2B_Liquid}"
-SFT_DATA="${DATA_ROOT}/tokenized/trajectory_sft"
+SFT_DATA="${DATA_ROOT}/tokenized/trajectory_sft_v2"
 
 BATCH_SIZE="${BATCH_SIZE:-1}"
 GRAD_ACCUM="${GRAD_ACCUM:-8}"
 NUM_EPOCHS="${NUM_EPOCHS:-1}"
 LR="${LR:-2e-5}"
-MAX_LENGTH="${MAX_LENGTH:-4096}"
+MAX_LENGTH="${MAX_LENGTH:-8192}"  # FDM v2 sequences ~5500 tokens
 DEBUG_FLAG=""
 if [[ "${DEBUG:-0}" == "1" ]]; then
     DEBUG_FLAG="--debug"
@@ -44,7 +44,7 @@ echo "=============================================="
 deepspeed scripts/sft_trajectory.py \
     --model_path "$MODEL_PATH" \
     --data_path "$SFT_DATA" \
-    --output_dir "$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft" \
+    --output_dir "$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft-v2" \
     --num_epochs "$NUM_EPOCHS" \
     --batch_size "$BATCH_SIZE" \
     --gradient_accumulation "$GRAD_ACCUM" \
