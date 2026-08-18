@@ -38,9 +38,11 @@ def parse_args():
     parser.add_argument("--model_path", type=str, default="models/Gemma_2B_Liquid")
     parser.add_argument("--data_path", type=str, required=True)
     parser.add_argument("--output_dir", type=str, default="rlwm-checkpoints/Gemma_2B_Liquid-sft")
-    parser.add_argument("--num_epochs", type=int, default=3)
-    parser.add_argument("--max_steps", type=int, default=-1,
-                        help="Max optimizer steps (overrides num_epochs if >0)")
+    parser.add_argument("--num_epochs", type=int, default=50)
+    parser.add_argument("--max_train_samples", type=int, default=2400,
+                        help="Limit training samples per epoch (0=use all)")
+    parser.add_argument("--patience", type=int, default=5,
+                        help="Early stop if val_loss doesn't improve for N epochs")
     parser.add_argument("--batch_size", type=int, default=1)
     parser.add_argument("--gradient_accumulation", type=int, default=8)
     parser.add_argument("--lr", type=float, default=2e-5)
@@ -160,6 +162,9 @@ def main():
     train_ds = ds_split["train"]
     val_ds = ds_split["test"]
 
+    if args.max_train_samples > 0 and len(train_ds) > args.max_train_samples:
+        train_ds = train_ds.shuffle(seed=args.seed).select(range(args.max_train_samples))
+
     if world_size > 1:
         train_ds = train_ds.shard(num_shards=world_size, index=global_rank)
 
@@ -227,6 +232,8 @@ def main():
 
     # Training loop
     global_step = 0
+    best_val_loss = float("inf")
+    epochs_no_improve = 0
 
     for epoch in range(args.num_epochs):
         if is_main:
@@ -239,13 +246,6 @@ def main():
         pbar = tqdm(train_loader, desc=f"Epoch {epoch+1}", disable=not is_main)
         for batch in pbar:
             micro_step += 1
-
-            # Check max_steps
-            if args.max_steps > 0 and global_step >= args.max_steps:
-                if is_main:
-                    print(f"\nReached max_steps={args.max_steps}, stopping.")
-                break
-
             batch = {k: v.to(device) for k, v in batch.items()}
 
             # Truncate from start to keep action labels at the end
@@ -331,7 +331,14 @@ def main():
         save_model_final(args, model_engine, model, tokenizer, is_main)
         model.train()
 
-        if args.max_steps > 0 and global_step >= args.max_steps:
+        if avg_val_loss < best_val_loss:
+            best_val_loss = avg_val_loss
+            epochs_no_improve = 0
+        else:
+            epochs_no_improve += 1
+
+        if is_main and epochs_no_improve >= args.patience:
+            print(f"\nEarly stop: val_loss didn't improve for {args.patience} epochs")
             break
 
     # Save final (all ranks participate)

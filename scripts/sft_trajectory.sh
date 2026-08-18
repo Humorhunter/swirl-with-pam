@@ -23,8 +23,9 @@ SFT_DATA="${DATA_ROOT}/tokenized/trajectory_sft_v2"
 
 BATCH_SIZE="${BATCH_SIZE:-1}"
 GRAD_ACCUM="${GRAD_ACCUM:-8}"
-NUM_EPOCHS="${NUM_EPOCHS:-5}"
-MAX_STEPS="${MAX_STEPS:-500}"
+NUM_EPOCHS="${NUM_EPOCHS:-50}"
+MAX_TRAIN_SAMPLES="${MAX_TRAIN_SAMPLES:-2400}"
+PATIENCE="${PATIENCE:-5}"
 LR="${LR:-2e-5}"
 MAX_LENGTH="${MAX_LENGTH:-8192}"  # FDM v2 sequences ~5500 tokens
 DEBUG_FLAG=""
@@ -37,7 +38,7 @@ echo "SFT Training: Gemma 2B Liquid"
 echo "  Model:   $MODEL_PATH"
 echo "  Data:    $SFT_DATA"
 echo "  GPUs:    $GPUS ($NUM_GPUS cards)"
-echo "  Epochs:  $NUM_EPOCHS"
+echo "  Epochs:  $NUM_EPOCHS (max $MAX_TRAIN_SAMPLES samples/epoch, patience=$PATIENCE)"
 echo "  BS:      $BATCH_SIZE x $GRAD_ACCUM accum"
 echo "  LR:      $LR"
 echo "=============================================="
@@ -47,7 +48,8 @@ deepspeed --master_port=$((29500 + RANDOM % 10000)) scripts/sft_trajectory.py \
     --data_path "$SFT_DATA" \
     --output_dir "$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft-v2" \
     --num_epochs "$NUM_EPOCHS" \
-    --max_steps "$MAX_STEPS" \
+    --max_train_samples "$MAX_TRAIN_SAMPLES" \
+    --patience "$PATIENCE" \
     --batch_size "$BATCH_SIZE" \
     --gradient_accumulation "$GRAD_ACCUM" \
     --lr "$LR" \
