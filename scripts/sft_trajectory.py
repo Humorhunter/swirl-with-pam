@@ -41,6 +41,8 @@ def parse_args():
     parser.add_argument("--num_epochs", type=int, default=50)
     parser.add_argument("--max_train_samples", type=int, default=2400,
                         help="Limit training samples per epoch (0=use all)")
+    parser.add_argument("--max_val_samples", type=int, default=500,
+                        help="Limit validation samples (0=use all)")
     parser.add_argument("--patience", type=int, default=5,
                         help="Early stop if val_loss doesn't improve for N epochs")
     parser.add_argument("--batch_size", type=int, default=1)
@@ -164,8 +166,12 @@ def main():
     if args.max_train_samples > 0 and len(train_ds) > args.max_train_samples:
         train_ds = train_ds.shuffle(seed=args.seed).select(range(args.max_train_samples))
 
+    if args.max_val_samples > 0 and len(val_ds) > args.max_val_samples:
+        val_ds = val_ds.shuffle(seed=args.seed).select(range(args.max_val_samples))
+
     if world_size > 1:
         train_ds = train_ds.shard(num_shards=world_size, index=global_rank)
+        val_ds = val_ds.shard(num_shards=world_size, index=global_rank)
 
     train_loader = DataLoader(
         train_ds,
@@ -301,27 +307,34 @@ def main():
                     # Also save HuggingFace format to final/ (overwrites)
                     save_model_final(args, model_engine, model, tokenizer, is_main)
 
-        # End of epoch — validation (main only), then save (all ranks)
-        if is_main:
-            model.eval()
-            val_losses = []
-            val_loader = DataLoader(
-                val_ds, batch_size=1, shuffle=False,
-                collate_fn=lambda b: collate_fn(b, pad_token_id),
-            )
-            with torch.no_grad():
-                for batch in tqdm(val_loader, desc="Validating", leave=False):
-                    if batch["input_ids"].size(1) > args.max_length:
-                        batch = {k: v[:, -args.max_length:].to(device) for k, v in batch.items()}
-                    else:
-                        batch = {k: v.to(device) for k, v in batch.items()}
-                    if model_engine is not None:
-                        out = model_engine.module(**batch)
-                    else:
-                        out = model(**batch)
-                    val_losses.append(out.loss.item())
+        # End of epoch — validation (all ranks), then save
+        model.eval()
+        val_losses = []
+        val_loader = DataLoader(
+            val_ds, batch_size=1, shuffle=False,
+            collate_fn=lambda b: collate_fn(b, pad_token_id),
+        )
+        with torch.no_grad():
+            for batch in tqdm(val_loader, desc=f"Val epoch {epoch+1}", disable=not is_main):
+                if batch["input_ids"].size(1) > args.max_length:
+                    batch = {k: v[:, -args.max_length:].to(device) for k, v in batch.items()}
+                else:
+                    batch = {k: v.to(device) for k, v in batch.items()}
+                if model_engine is not None:
+                    out = model_engine.module(**batch)
+                else:
+                    out = model(**batch)
+                val_losses.append(out.loss.item())
 
+        # Gather val losses from all ranks
+        if world_size > 1:
+            local_loss = torch.tensor([sum(val_losses), len(val_losses)], device=device, dtype=torch.float32)
+            torch.distributed.all_reduce(local_loss)
+            avg_val_loss = (local_loss[0] / local_loss[1]).item()
+        else:
             avg_val_loss = sum(val_losses) / len(val_losses)
+
+        if is_main:
             print(f"  Val loss: {avg_val_loss:.4f}")
             try:
                 wandb.log({"val/loss": avg_val_loss, "val/epoch": epoch})
@@ -342,11 +355,10 @@ def main():
         else:
             early_stop = False
 
-        # Broadcast early stop to all ranks
+        # Broadcast early stop to all ranks (all ranks are at the same point now)
         if world_size > 1:
-            import torch.distributed as dist
             early_stop_tensor = torch.tensor([int(early_stop)], device=device)
-            dist.broadcast(early_stop_tensor, src=0)
+            torch.distributed.broadcast(early_stop_tensor, src=0)
             early_stop = bool(early_stop_tensor.item())
 
         # Epoch-end HuggingFace save (all ranks must participate in NCCL all_gather)
