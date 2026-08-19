@@ -38,7 +38,7 @@ def gen_images(checkpoint, data_root, output_dir, num_samples=4):
     # Load model
     print(f"Loading model: {checkpoint}")
     model = AutoModelForCausalLM.from_pretrained(
-        checkpoint, torch_dtype=torch.bfloat16, attn_implementation="flash_attention_2",
+        checkpoint, torch_dtype=torch.bfloat16,
         use_cache=True, low_cpu_mem_usage=True,
     ).to(device)
     model.eval()
