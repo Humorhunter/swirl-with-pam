@@ -327,18 +327,34 @@ def main():
             except Exception:
                 pass
 
+            if avg_val_loss < best_val_loss:
+                best_val_loss = avg_val_loss
+                epochs_no_improve = 0
+            else:
+                epochs_no_improve += 1
+
+            if epochs_no_improve >= args.patience:
+                print(f"\nEarly stop: val_loss didn't improve for {args.patience} epochs")
+                early_stop = True
+            else:
+                early_stop = False
+        else:
+            early_stop = False
+
+        # Broadcast early stop to all ranks
+        if world_size > 1:
+            import torch.distributed as dist
+            early_stop_tensor = torch.tensor([int(early_stop)], device=device)
+            dist.broadcast(early_stop_tensor, src=0)
+            early_stop = bool(early_stop_tensor.item())
+
         # Epoch-end HuggingFace save (all ranks must participate in NCCL all_gather)
         save_model_final(args, model_engine, model, tokenizer, is_main)
         model.train()
 
-        if avg_val_loss < best_val_loss:
-            best_val_loss = avg_val_loss
-            epochs_no_improve = 0
-        else:
-            epochs_no_improve += 1
-
-        if is_main and epochs_no_improve >= args.patience:
-            print(f"\nEarly stop: val_loss didn't improve for {args.patience} epochs")
+        if early_stop:
+            if is_main:
+                print("Early stopping.")
             break
 
     # Save final (all ranks participate)

@@ -7,7 +7,7 @@
 # ==============================================================================
 set -euo pipefail
 
-GPUS="${GPUS:-0}"
+GPUS="${GPUS:-0,5}"
 export CUDA_VISIBLE_DEVICES="$GPUS"
 NUM_GPUS=$(echo "$GPUS" | tr ',' '\n' | wc -l)
 
