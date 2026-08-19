@@ -170,12 +170,18 @@ def main():
     print(f"[INFO] IDM: {len(idm_records)} records")
     print(f"[INFO] PAM: {len(pam_records)} records")
 
+    # Duplicate FDM records to increase VQ token learning signal
+    FDM_RATIO = 5
+    fdm_records = fdm_records * FDM_RATIO
+    print(f"[INFO] FDM ratio: {FDM_RATIO}x, effective FDM: {len(fdm_records)} records")
+
     # Combine all
     all_records = fdm_records + idm_records + pam_records
-    print(f"[INFO] Total: {len(all_records)} records")
+    total_fdm = len(fdm_records)
+    print(f"[INFO] Total: {len(all_records)} records (FDM {total_fdm}/{len(all_records)} = {100*total_fdm/len(all_records):.0f}%)")
 
     full_sft = Dataset.from_list(all_records).shuffle(seed=42)
-    output_dir = tokenized_root / "trajectory_sft_v2"
+    output_dir = tokenized_root / "trajectory_sft_v3"
     output_dir.mkdir(parents=True, exist_ok=True)
     full_sft.save_to_disk(str(output_dir))
     print(f"[INFO] Saved to {output_dir}")

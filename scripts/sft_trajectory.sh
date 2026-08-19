@@ -19,7 +19,7 @@ export PYTHONPATH="${PYTHONPATH:-}:$REPO_ROOT:$REPO_ROOT/src"
 
 DATA_ROOT=/DATA/DATANAS1/wangh/datasets/PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes
 MODEL_PATH="${MODEL_PATH:-$REPO_ROOT/models/Gemma_2B_Liquid}"
-SFT_DATA="${DATA_ROOT}/tokenized/trajectory_sft_v2"
+SFT_DATA="${DATA_ROOT}/tokenized/trajectory_sft_v3"
 
 BATCH_SIZE="${BATCH_SIZE:-1}"
 GRAD_ACCUM="${GRAD_ACCUM:-8}"
@@ -47,7 +47,7 @@ echo "=============================================="
 deepspeed --master_port=$((29500 + RANDOM % 10000)) scripts/sft_trajectory.py \
     --model_path "$MODEL_PATH" \
     --data_path "$SFT_DATA" \
-    --output_dir "$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft-v2" \
+    --output_dir "$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft-v3" \
     --num_epochs "$NUM_EPOCHS" \
     --max_train_samples "$MAX_TRAIN_SAMPLES" \
     --max_val_samples "$MAX_VAL_SAMPLES" \
