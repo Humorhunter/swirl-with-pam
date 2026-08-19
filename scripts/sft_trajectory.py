@@ -97,20 +97,19 @@ def save_model_best(args, model_engine, model, tokenizer, is_main):
 
 
 def save_model_final(args, model_engine, model, tokenizer, is_main):
-    """Save final model in HuggingFace format. All ranks must call this."""
+    """Save model in HuggingFace format. All ranks must call this."""
     hf_path = os.path.join(args.output_dir, "final")
     try:
         unwrapped = model_engine.module if model_engine is not None else model
         state_dict = unwrapped.state_dict()
         if is_main:
             os.makedirs(hf_path, exist_ok=True)
-            torch.save(state_dict, os.path.join(hf_path, "pytorch_model.bin"))
-            unwrapped.config.save_pretrained(hf_path)
+            unwrapped.save_pretrained(hf_path)
             tokenizer.save_pretrained(hf_path)
-            print(f"  Final model saved to {hf_path}", flush=True)
+            print(f"  Saved HF model to {hf_path}", flush=True)
     except Exception as e:
         if is_main:
-            print(f"  [WARN] Final save failed: {e}", flush=True)
+            print(f"  [WARN] HF save failed: {e}", flush=True)
 
 
 def main():
@@ -299,6 +298,8 @@ def main():
                         if is_main:
                             tokenizer.save_pretrained(ds_path)
                             print(f"  Saved DS checkpoint to {ds_path}", flush=True)
+                    # Also save HuggingFace format to final/ (overwrites)
+                    save_model_final(args, model_engine, model, tokenizer, is_main)
 
         # End of epoch — validation (main only), then save (all ranks)
         if is_main:
