@@ -72,9 +72,9 @@ def gen_images(checkpoint, data_root, output_dir, num_samples=4):
                 max_new_tokens=2048,
                 min_new_tokens=2048,
                 do_sample=True,
-                temperature=0.75,
-                top_p=0.96,
-                top_k=64,
+                temperature=0.1,   # lower = more deterministic, less error compounding
+                top_p=0.9,
+                top_k=16,
                 pad_token_id=tokenizer.pad_token_id,
                 logits_processor=logits_processor,
                 use_cache=True,
