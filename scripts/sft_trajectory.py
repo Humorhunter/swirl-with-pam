@@ -53,7 +53,7 @@ def parse_args():
     parser.add_argument("--max_grad_norm", type=float, default=1.0)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--log_interval", type=int, default=10)
-    parser.add_argument("--save_interval", type=int, default=150)
+    parser.add_argument("--save_interval", type=int, default=1500)
     parser.add_argument("--max_length", type=int, default=4096,
                         help="Max sequence length (pad/truncate)")
     parser.add_argument("--wandb_project", type=str, default="liquid-sft-trajectory")

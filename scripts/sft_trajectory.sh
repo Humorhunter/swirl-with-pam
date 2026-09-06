@@ -7,7 +7,7 @@
 # ==============================================================================
 set -euo pipefail
 
-GPUS="${GPUS:-1}"
+GPUS="${GPUS:-4}"
 export CUDA_VISIBLE_DEVICES="$GPUS"
 NUM_GPUS=$(echo "$GPUS" | tr ',' '\n' | wc -l)
 
@@ -19,12 +19,12 @@ export PYTHONPATH="${PYTHONPATH:-}:$REPO_ROOT:$REPO_ROOT/src"
 
 DATA_ROOT=/DATA/DATANAS1/wangh/datasets/PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes
 MODEL_PATH="${MODEL_PATH:-$REPO_ROOT/models/Gemma_2B_Liquid}"
-SFT_DATA="${DATA_ROOT}/tokenized/trajectory_sft_v3"
+SFT_DATA="${DATA_ROOT}/tokenized/trajectory_sft_v4"
 
 BATCH_SIZE="${BATCH_SIZE:-1}"
 GRAD_ACCUM="${GRAD_ACCUM:-8}"
 NUM_EPOCHS="${NUM_EPOCHS:-50}"
-MAX_TRAIN_SAMPLES="${MAX_TRAIN_SAMPLES:-2400}"  # ~100 steps/epoch with 3GPU, batch=1, accum=8
+MAX_TRAIN_SAMPLES="${MAX_TRAIN_SAMPLES:-12000}"  # 86% 是 VQ 生成样本
 MAX_VAL_SAMPLES="${MAX_VAL_SAMPLES:-500}"
 PATIENCE="${PATIENCE:-5}"
 LR="${LR:-2e-5}"
@@ -47,7 +47,7 @@ echo "=============================================="
 deepspeed --master_port=$((29500 + RANDOM % 10000)) scripts/sft_trajectory.py \
     --model_path "$MODEL_PATH" \
     --data_path "$SFT_DATA" \
-    --output_dir "$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft-v3" \
+    --output_dir "$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft-v4" \
     --num_epochs "$NUM_EPOCHS" \
     --max_train_samples "$MAX_TRAIN_SAMPLES" \
     --max_val_samples "$MAX_VAL_SAMPLES" \
