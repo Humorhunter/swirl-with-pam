@@ -187,12 +187,14 @@ def main():
         print(f"Batch size: {args.batch_size}, Grad accum: {args.gradient_accumulation}")
         print(f"Effective batch: {args.batch_size * args.gradient_accumulation * world_size}")
 
-    # Optimizer
-    optimizer = torch.optim.AdamW(
+    # Optimizer: Adafactor saves ~15GB vs AdamW (no momentum states)
+    from transformers.optimization import Adafactor
+    optimizer = Adafactor(
         model.parameters(),
         lr=args.lr,
-        betas=(0.9, 0.95),
         weight_decay=args.weight_decay,
+        scale_parameter=False,
+        relative_step=False,
     )
 
     # DeepSpeed engine

@@ -28,7 +28,7 @@ MAX_TRAIN_SAMPLES="${MAX_TRAIN_SAMPLES:-12000}"  # 86% 是 VQ 生成样本
 MAX_VAL_SAMPLES="${MAX_VAL_SAMPLES:-500}"
 PATIENCE="${PATIENCE:-5}"
 LR="${LR:-2e-5}"
-MAX_LENGTH="${MAX_LENGTH:-8192}"  # FDM v2 sequences ~5500 tokens
+MAX_LENGTH="${MAX_LENGTH:-6144}"  # FDM v2 ~5500, pico-banana ~2076
 DEBUG_FLAG=""
 if [[ "${DEBUG:-0}" == "1" ]]; then
     DEBUG_FLAG="--debug"
