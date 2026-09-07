@@ -9,9 +9,9 @@
     "reduce_scatter": true,
     "reduce_bucket_size": 2e8,
     "contiguous_gradients": true,
-    "round_robin_gradients": true,
-    "zero_allow_untested_optimizer": true
+    "round_robin_gradients": true
   },
+  "zero_allow_untested_optimizer": true,
   "gradient_accumulation_steps": "auto",
   "gradient_clipping": "auto",
   "train_batch_size": "auto",
