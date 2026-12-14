@@ -176,8 +176,6 @@ class FDPRewardModule:
 
             per_token_loss = seq_loss / valid_token_count
 
-            rewards = -per_token_loss
-
-            rewards = torch.clamp(rewards, min=-10.0)
+            rewards = (-per_token_loss).clamp(min=-10.0)
 
         return rewards

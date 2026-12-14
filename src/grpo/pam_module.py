@@ -243,7 +243,7 @@ class PAMRewardModule:
                 model = AutoModelForCausalLM.from_pretrained(
                     model_path, attn_implementation=impl, **load_kwargs
                 )
-                model.resize_token_embeddings(264192)
+                model.resize_token_embeddings(len(self.tokenizer))
                 return model
             except ImportError as exc:
                 last_error = exc

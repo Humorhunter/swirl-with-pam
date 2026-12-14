@@ -280,9 +280,7 @@ class IDPRewardModule:
 
             per_token_loss = seq_loss / valid_token_count
 
-            rewards = -per_token_loss
-
-            rewards = torch.clamp(rewards, min=-10.0)
+            rewards = (-per_token_loss).clamp(min=-10.0)
 
         return rewards
 
@@ -311,7 +309,7 @@ class IDPRewardModule:
                     attn_implementation=impl,
                     **load_kwargs,
                 )
-                model.resize_token_embeddings(264192)
+                model.resize_token_embeddings(len(self.tokenizer))
                 return model
             except ImportError as exc:
                 last_error = exc

@@ -27,6 +27,7 @@ if str(SRC_ROOT) not in sys.path:
 
 from grpo.grpo_trainer import LiquidGRPOTrainer as ImageGRPOTrainer
 from grpo_idp.grpo_trainer import LiquidGRPOTrainer as TextGRPOTrainer
+from grpo_idp.reward_module import FDPRewardModule
 from grpo.reward_module import IDPRewardModule
 from grpo.pam_module import PAMRewardModule
 
@@ -313,6 +314,16 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
                 torch_dtype=torch.bfloat16,
             )
         ]
+        if phase == "idm" and config.fdm_checkpoint:
+            reward_modules.insert(
+                0,
+                FDPRewardModule(
+                    model_path=config.fdm_checkpoint,
+                    tokenizer=tokenizer,
+                    device=device,
+                    torch_dtype=torch.bfloat16,
+                ),
+            )
 
     # data collator
     data_collator = lambda examples: collate_fn(examples, tokenizer, phase)
