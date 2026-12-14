@@ -126,7 +126,7 @@ class FDPRewardModule:
 
     @staticmethod
     def _frame_pairs(frames: torch.Tensor, n_future: int):
-        if n_future < 1 or frames.shape[0] < n_future + 1:
+        if frames.dim() != 2 or n_future < 1 or frames.shape[0] < n_future + 1:
             return []
         start = frames.shape[0] - n_future - 1
         return [

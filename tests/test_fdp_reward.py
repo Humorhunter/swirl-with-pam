@@ -46,3 +46,8 @@ def test_action_segments_fall_back_when_boundaries_do_not_match():
     action = torch.tensor([1, 2])
 
     assert module._action_segments(action, n=3) == [action]
+
+
+def test_frame_pairs_rejects_single_flat_frame_sequence():
+    frames = torch.arange(1024)
+    assert FDPRewardModule._frame_pairs(frames, n_future=1) == []
