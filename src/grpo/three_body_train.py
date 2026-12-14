@@ -25,7 +25,8 @@ SRC_ROOT = Path(__file__).resolve().parents[1]
 if str(SRC_ROOT) not in sys.path:
     sys.path.append(str(SRC_ROOT))
 
-from grpo.grpo_trainer import LiquidGRPOTrainer
+from grpo.grpo_trainer import LiquidGRPOTrainer as ImageGRPOTrainer
+from grpo_idp.grpo_trainer import LiquidGRPOTrainer as TextGRPOTrainer
 from grpo.reward_module import IDPRewardModule
 from grpo.pam_module import PAMRewardModule
 
@@ -52,6 +53,12 @@ class ThreeBodyConfig:
     learning_rate: float = field(default=1e-6)
     beta: float = field(default=0.04)
     gen_len: int = field(default=2, metadata={"help": "Number of future frames FDM generates"})
+    gradient_checkpointing: bool = field(default=False)
+    max_completion_length: int = field(default=128)
+    our_temperature: float = field(default=0.8)
+    our_top_p: float = field(default=0.9)
+    our_top_k: Optional[int] = field(default=None)
+    reward_weights: List[float] = field(default_factory=lambda: [1.0, 1.0])
 
     # 路径
     fdm_checkpoint: Optional[str] = field(default=None)
@@ -107,29 +114,61 @@ def create_grpo_config(output_dir: str, steps: int, lr: float, beta: float,
     )
 
 
-def collate_fn(examples: List[dict], tokenizer) -> dict:
-    """标准 collate 函数，支持 fdp_prompt_ids / idp_prompt_ids / pam_prompt_ids"""
+PHASE_PROMPT_KEYS = {
+    "fdm": "fdp_prompt_ids",
+    "idm": "idp_prompt_ids",
+    "pam": "pam_prompt_ids",
+}
+PHASE_TASKS = {
+    "fdm": "trajectory_fdm",
+    "idm": "trajectory_idm",
+    "pam": "trajectory_pam",
+}
+
+
+def collate_fn(examples: List[dict], tokenizer, phase: str) -> dict:
+    """Phase-aware collate.
+
+    FDM needs prompt + true future actions.  IDM/PAM are text policies but
+    the frozen FDP reward currently also needs image pairs, so their samples
+    carry source/target image ids.
+    """
+    if phase not in PHASE_PROMPT_KEYS:
+        raise ValueError(f"Unknown phase: {phase}")
+
+    prompt_key = PHASE_PROMPT_KEYS[phase]
     batch = {"input_ids": [], "attention_mask": [], "action_input_ids": []}
+    needs_images = phase in ("idm", "pam")
+    if needs_images:
+        batch["source_image_ids"] = []
+        batch["target_image_ids"] = []
 
     for ex in examples:
-        # 尝试不同 key 名
-        prompt_key = None
-        for key in ["fdp_prompt_ids", "idp_prompt_ids", "pam_prompt_ids"]:
-            if key in ex:
-                prompt_key = key
-                break
-
-        if prompt_key is None:
-            raise KeyError(f"No prompt key found in sample: {ex.keys()}")
+        if prompt_key not in ex:
+            raise KeyError(
+                f"No {prompt_key} in {PHASE_TASKS[phase]} sample: {list(ex.keys())}"
+            )
 
         prompt = torch.tensor(ex[prompt_key], dtype=torch.long)
-        action = torch.tensor(ex["action_ids"], dtype=torch.long)
+        action = torch.tensor(ex["future_action_ids"], dtype=torch.long)
 
         batch["input_ids"].append(prompt)
         batch["attention_mask"].append(torch.ones(len(prompt), dtype=torch.long))
         batch["action_input_ids"].append(action)
 
-    # left-pad 到相同长度
+        if needs_images:
+            if "source_image_ids" not in ex or "target_image_ids" not in ex:
+                raise KeyError(
+                    f"{PHASE_TASKS[phase]} sample lacks source/target_image_ids"
+                )
+            batch["source_image_ids"].append(
+                torch.tensor(ex["source_image_ids"], dtype=torch.long)
+            )
+            batch["target_image_ids"].append(
+                torch.tensor(ex["target_image_ids"], dtype=torch.long)
+            )
+
+    # left-pad to equal prompt length
     max_len = max(x.size(0) for x in batch["input_ids"])
     padded_ids, padded_mask = [], []
     for ids, mask in zip(batch["input_ids"], batch["attention_mask"]):
@@ -141,11 +180,15 @@ def collate_fn(examples: List[dict], tokenizer) -> dict:
             padded_ids.append(ids)
             padded_mask.append(mask)
 
-    return {
+    result = {
         "input_ids": torch.stack(padded_ids),
         "attention_mask": torch.stack(padded_mask),
         "action_input_ids": batch["action_input_ids"],
     }
+    if needs_images:
+        result["source_image_ids"] = batch["source_image_ids"]
+        result["target_image_ids"] = batch["target_image_ids"]
+    return result
 
 
 class ProgressTracker:
@@ -176,17 +219,14 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
         model_path = config.fdm_checkpoint
         dataset_paths = config.fdm_dataset_paths
         output_subdir = f"fdm_iter{tracker.iteration}"
-        prompt_key = "fdp_prompt_ids"
     elif phase == "idm":
         model_path = config.idm_checkpoint
         dataset_paths = config.idm_dataset_paths
         output_subdir = f"idm_iter{tracker.iteration}"
-        prompt_key = "idp_prompt_ids"
     elif phase == "pam":
         model_path = config.pam_checkpoint
         dataset_paths = config.pam_dataset_paths
         output_subdir = f"pam_iter{tracker.iteration}"
-        prompt_key = "pam_prompt_ids"
     else:
         raise ValueError(f"Unknown phase: {phase}")
 
@@ -236,7 +276,7 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
         use_cache=False,
         low_cpu_mem_usage=True,
     )
-    model.resize_token_embeddings(264192)
+    model.resize_token_embeddings(len(tokenizer))
     if config.gradient_checkpointing:
         model.gradient_checkpointing_enable()
 
@@ -244,36 +284,38 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
     reward_modules = []
     device = torch.device(f"cuda:{local_rank}")
 
-    if phase != "idm":
-        # 加载冻结的 IDM 作为奖励
-        idm_reward = IDPRewardModule(
-            model_path=config.idm_checkpoint,
-            tokenizer=tokenizer,
-            device=device,
-            torch_dtype=torch.bfloat16,
-            frame_token_length=1024,
-        )
-        reward_modules.append(idm_reward)
-
-    if phase != "pam":
-        # 加载冻结的 PAM 作为奖励
-        pam_reward = PAMRewardModule(
-            model_path=config.pam_checkpoint,
-            tokenizer=tokenizer,
-            device=device,
-            torch_dtype=torch.bfloat16,
-        )
-        reward_modules.append(pam_reward)
-
-    if not reward_modules:
-        # 如果没有任何奖励模块（不应该发生），使用自身
-        reward_modules = [IDPRewardModule(
-            model_path=model_path, tokenizer=tokenizer,
-            device=device, torch_dtype=torch.bfloat16,
-        )]
+    # Reward routing.  FDM uses the frozen IDM + PAM; IDM uses PAM; PAM
+    # currently uses its own frozen prior because FDM has no action-scoring
+    # interface yet.  This is explicitly recorded in the plan as remaining
+    # work, rather than silently claiming a FDM reward that does not exist.
+    if phase == "fdm":
+        reward_modules = [
+            IDPRewardModule(
+                model_path=config.idm_checkpoint,
+                tokenizer=tokenizer,
+                device=device,
+                torch_dtype=torch.bfloat16,
+                frame_token_length=1024,
+            ),
+            PAMRewardModule(
+                model_path=config.pam_checkpoint,
+                tokenizer=tokenizer,
+                device=device,
+                torch_dtype=torch.bfloat16,
+            ),
+        ]
+    else:
+        reward_modules = [
+            PAMRewardModule(
+                model_path=config.pam_checkpoint,
+                tokenizer=tokenizer,
+                device=device,
+                torch_dtype=torch.bfloat16,
+            )
+        ]
 
     # data collator
-    data_collator = lambda examples: collate_fn(examples, tokenizer)
+    data_collator = lambda examples: collate_fn(examples, tokenizer, phase)
 
     # GRPO 训练配置
     from trl import GRPOConfig
@@ -295,16 +337,29 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
         lr_scheduler_type="constant",
         run_name=output_subdir,
     )
+    # GRPOConfig does not expose chunk_size / IDM-specific decoding fields.
+    for name in ("chunk_size", "max_completion_length", "our_temperature",
+                 "our_top_p", "our_top_k"):
+        setattr(grpo_config, name, getattr(config, name))
 
-    # trainer
-    trainer = LiquidGRPOTrainer(
+    trainer_cls = ImageGRPOTrainer if phase == "fdm" else TextGRPOTrainer
+    weights = list(config.reward_weights)
+    if len(weights) < len(reward_modules):
+        weights += [1.0] * (len(reward_modules) - len(weights))
+    weights = weights[: len(reward_modules)]
+
+    trainer_kwargs = {"reward_weights": weights}
+    if phase == "fdm":
+        trainer_kwargs["gen_len"] = config.gen_len
+
+    trainer = trainer_cls(
         model=model,
         args=grpo_config,
         train_dataset=full_dataset,
         processing_class=tokenizer,
         reward_funcs=reward_modules,
         data_collator=data_collator,
-        gen_len=config.gen_len if phase == "fdm" else 1,
+        **trainer_kwargs,
     )
 
     if global_rank == 0:
@@ -312,10 +367,12 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
 
     trainer.train()
 
-    # save model
+    # Save on every rank: HF/Accelerate handles the main-process write and
+    # waits for all ranks.  Returning a path on every rank avoids the old
+    # non-rank0 UnboundLocalError.
+    final_dir = output_dir / "final"
+    trainer.save_model(str(final_dir))
     if global_rank == 0:
-        final_dir = output_dir / "final"
-        trainer.save_model(str(final_dir))
         tokenizer.save_pretrained(str(final_dir))
         tracker.log(f"Saved {phase.upper()} checkpoint to {final_dir}")
 

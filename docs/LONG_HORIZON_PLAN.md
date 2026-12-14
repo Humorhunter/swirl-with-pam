@@ -1,0 +1,225 @@
+# SWIRL 序列世界模型：长期修复与论文计划
+
+本文件是跨会话的单一事实来源（single source of truth）。每次完成一个阶段，更新“进度日志”和“当前阶段”，不要只依赖聊天上下文。
+
+## 0. 基本约束
+
+- 最新仓库：`/villa/huangyt24-srt/swirl-with-pam`。
+- 只访问该仓库与当前工作空间；不要主动读取 `/DATA/...` 或其它用户仓库。
+- 数据、模型权重、VQ tokenizer 不在 git 中；所有实验必须可复现地由脚本生成。
+- 当前没有可用训练数据/权重，因此先做静态正确性修复、单元测试和可复现脚本；真实训练另起实验分支/记录。
+- 每个阶段一个 commit；必要时 push 到 `origin/main`。不要提交数据、权重、日志。
+
+## 1. 统一时间约定（必须遵守）
+
+transition 定义为：
+
+```
+T_i = (O_i, A_i, O_{i+1})
+```
+
+即 `A_i` 是从 `O_i` 到 `O_{i+1}` 的动作，`frame_from = O_i`，`frame_to = O_{i+1}`。
+
+窗口参数：
+
+- `C`：past transitions 数。
+- `N`：future transitions 数。
+- 窗口使用连续 transitions `T_s ... T_{s+C+N-1}`。
+- 观测帧：`O_s ... O_{s+C+N}`，共 `C+N+1` 帧。
+- 动作：`A_s ... A_{s+C+N-1}`，共 `C+N` 条。
+- past observations：`O_s ... O_{s+C}`（`C+1` 帧）。
+- past actions：`A_s ... A_{s+C-1}`（`C` 条）。
+- future observations：`O_{s+C+1} ... O_{s+C+N}`（`N` 帧）。
+- future actions：`A_{s+C} ... A_{s+C+N-1}`（`N` 条）。
+
+三个任务：
+
+```
+FDM: (O_s..O_{s+C}, A_s..A_{s+C-1}, A_{s+C}..A_{s+C+N-1})
+     -> O_{s+C+1}..O_{s+C+N}
+
+IDM: (O_s..O_{s+C+N})
+     -> A_{s+C}..A_{s+C+N-1}
+
+PAM: (A_s..A_{s+C-1})
+     -> A_{s+C}..A_{s+C+N-1}
+```
+
+FDM 的未来动作是 action plan，训练时 teacher-forcing，推理时可来自 PAM。若没有 future action plan，FDM 多帧预测是不可辨识的，不得静默省略。
+
+一致性要求：
+
+- `A_{s+C}` 必须连接 `O_{s+C}` 与 `O_{s+C+1}`。
+- 任何 IDM target 动作都必须由窗口内相邻观测对支撑。
+- FDM target 的第一帧必须是 `O_{s+C+1}`，不能是已被当作上下文的 `O_{s+C}`。
+- 所有任务共享同一 `transition_id`、`run_id`、`split`。
+- 不允许跨 split 构造窗口。
+
+## 2. 规范数据 schema
+
+每条样本至少包含：
+
+公共字段：
+
+- `transition_id`: `{run_id}__s{s}`
+- `run_id`
+- `window_start`
+- `split`
+- `past_actions`: `List[str]`
+- `future_actions`: `List[str]`
+- `past_action_ids`
+- `future_action_ids`
+- `action_ids`（兼容字段，等于 `future_action_ids`）
+- `raw_action`
+- `source_image_ids` / `target_image_ids`（兼容单步 reward，后续改为逐帧）
+- `frame_image_ids`: 窗口内全部 `C+N+1` 帧的 VQ token 列表
+- `future_image_ids`: future frames 的 token（每帧后接 `<eoi>`，用于 SFT）
+- `num_past_frames`
+- `num_future_frames`
+
+任务专属 prompt：
+
+- FDM：`fdp_prompt_ids`
+- IDM：`idp_prompt_ids`
+- PAM：`pam_prompt_ids`
+
+FDM prompt 结构：
+
+```
+<boi>O_s<eoi>  Action: A_s
+...
+<boi>O_{s+C-1}<eoi>  Action: A_{s+C-1}
+<boi>O_{s+C}<eoi>
+Future action plan: A_{s+C} ... A_{s+C+N-1}
+Predict the next observations:<boi>
+```
+
+IDM prompt 结构：
+
+```
+<boi>O_s<eoi><boi>O_{s+1}<eoi>...<boi>O_{s+C+N}<eoi>
+Infer the actions:<eos>
+```
+
+PAM prompt 结构：
+
+```
+Action history: A_s  A_{s+1} ... A_{s+C-1}
+Predict the next actions:<eos>
+```
+
+SFT labels：
+
+- FDM：prompt 部分 `-100`，future image tokens（含 `<eoi>`）参与 loss，末尾补 `<eos>`。
+- IDM/PAM：prompt 部分 `-100`，future action tokens 参与 loss，末尾补 `<eos>`。
+- 不得把 `action_ids` 当作 FDM labels。
+
+## 3. 数据与评测不变式
+
+- `trajectory_fdm/idm/pam/train` 只能来自官方 `split=train`。
+- `val` 只能来自官方 `split=val`。
+- `id_test/ood_test` 只能用于最终评测，不能进入 SFT 或 GRPO train。
+- SFT 验证集不得随机切分；必须使用官方 `val`。
+- 所有统计/日志记录 `context_len`、`gen_len`、窗口数、skip 原因。
+- 任何窗口若 split 不一致、帧不连续、动作缺失，必须 skip 并计数，不能静默错位。
+
+## 4. 分阶段任务
+
+### Stage 0：审计与计划
+
+- [x] 完成代码审计，记录 P0/P1/P2。
+- [x] 建立本文件。
+- [x] 建立测试目录与最小 CI 命令。
+
+### Stage 1：规范化窗口与数据构建
+
+- [x] 新增 `src/data/trajectory_windows.py`，提供纯函数窗口构建与校验。
+- [x] 为窗口对齐写单元测试（无模型、无真实数据）。
+- [x] 重构 `scripts/build_trajectory_data.py` 使用统一窗口。
+- [x] 输出 FDM 的 `future_image_ids`、IDM 的逐帧图像字段、PAM 的奖励上下文。
+- [x] 保持 FDM/IDM/PAM 的 split、transition_id 一致。
+- [x] 用 fake transitions 做构建 smoke test。
+
+### Stage 2：SFT 数据与训练入口
+
+- [x] `build_sft_data.py` 只读 train/val，不读测试集。
+- [x] FDM SFT labels 使用未来图像 token。
+- [x] IDM/PAM SFT labels 使用正确动作序列。
+- [x] 输出 `trajectory_sft/train` 与 `trajectory_sft/val`，不再随机切分。
+- [x] `sft_trajectory.py` 优先加载官方 train/val；无 val 时明确警告。
+- [x] `resize_token_embeddings` 使用 `len(tokenizer)`，不硬编码 264192。
+- [x] 加 SFT 数据格式单元测试。
+
+### Stage 3：IDM / FDM trainer 正确性
+
+- [x] `grpo_idp/train_grpo.py` 增加 `eval_dataset_path` 并真正使用 eval。
+- [x] IDM collate 与规范数据字段一致（使用 `idp_prompt_ids` 与首对图像）。
+- [x] FDM/IDM 的 `resize_token_embeddings` 改为 tokenizer 长度。
+- [ ] 修 batch>1 的 chunk/prompt 顺序。
+- [ ] 加 collate / 顺序单元测试。
+
+### Stage 4：三体调度
+
+- [x] `ThreeBodyConfig` 增加 `gradient_checkpointing` 等缺失字段。
+- [x] 按 phase 选择 FDM 图像 trainer / IDM/PAM 文本 trainer。
+- [x] phase-specific collate：FDM、IDM、PAM 字段不同。
+- [ ] 修正 phase reward 集合，并明确 KL reference。
+- [x] 非 rank0 不再访问未定义 `final_dir`。
+- [ ] 每个 phase 结束保存/清理，支持中断恢复。
+- [x] 加 phase 选择/配置单元测试。
+
+### Stage 5：奖励与 PAM 语义
+
+- [x] 支持多 reward 加权，而不是只用 `reward_funcs[0]`。
+- [ ] KL reference 与 reward 分离，显式配置。
+- [x] `PAMRewardModule` 区分：
+  - `score_true_prior(A_true | A_past)`：不包含生成动作。
+  - `score_generated(A_generated | A_past)`：对生成动作打分。
+- [x] 修 `-per_token_loss.clamp(min=-10)` 的 no-op。
+- [ ] FDP reward 支持逐帧/逐动作序列，而不是只取首尾。
+- [ ] 加 reward 形状与单调性测试。
+
+### Stage 6：评测与论文实验
+
+- [ ] 固定 id/ood 评测脚本，禁止训练时加载测试集。
+- [ ] 指标：动作 token accuracy、图像重建/VQ 指标、闭环 consistency、reward、KL。
+- [ ] 消融：FDM only、IDM only、双体、三体、无 PAM、不同 C/N。
+- [ ] 多 seed，报告均值与置信区间。
+- [ ] 超参和失败案例记录。
+- [ ] 论文表格只引用由脚本生成的 JSON/CSV。
+
+## 5. 测试与检查命令
+
+```bash
+cd /villa/huangyt24-srt/swirl-with-pam
+source /villa/huangyt24-srt/miniconda3/etc/profile.d/conda.sh
+conda activate swirl
+python -m py_compile src/grpo/*.py src/grpo_idp/*.py scripts/*.py
+python -m pytest tests/ -q
+```
+
+如果环境没有 pytest，先确认是否需要安装；不要用真实数据/权重做单元测试。
+
+## 6. 进度日志
+
+按时间追加，最新在上。
+
+### 2026-12-14
+
+- 完成最新仓库审计：发现 SFT FDM label 错误、SFT 测试集泄漏、IDM 窗口错位/缺字段、IDM eval 参数崩溃、三体 trainer/config/collate 问题、reward 只用第一个、PAM 语义与 clamp 问题。
+- 建立本长期计划与统一时间约定。
+- Stage 0/1 完成；Stage 2 数据/SFT 入口完成；Stage 3 的 eval/resize 完成。
+- 已新增 canonical window builder 及测试；`build_trajectory_data.py`、`build_sft_data.py` 已重写；SFT 只读官方 train/val。
+- 已修 `PAMRewardModule` 的 clamp 与两种打分模式；三体已按 phase 选择 trainer、配置与 collate；reward 已改为多函数加权。
+- 已新增 fake-data builder roundtrip 测试和 three-body collate 测试；当前 `pytest tests/ -q` 为 16 passed，所有修改文件 `py_compile` 通过。
+- 本次提交包含：`scripts/build_trajectory_data.py`、`scripts/build_sft_data.py`、`scripts/sft_trajectory.py/.sh`、`src/data/trajectory_windows.py`、`src/grpo/*`、`src/grpo_idp/*`、`tests/*`、本文件。
+- 仍未完成：三体 reward 集合（IDM/PAM 相位）、FDM/IDM 多帧 reward 接口、KL reference 与 reward 分离、GRPO batch chunk 顺序、FDM 图像 token `<eoi>` 对齐、真实数据/权重 smoke。
+- 未访问外部数据；所有测试均为 fake/synthetic。
+
+## 7. 恢复上下文时的检查清单
+
+1. 读本文件第 1、2、4、6 节。
+2. `git status --short`，确认是否有未提交改动。
+3. 读当前阶段相关文件，不要重新从零审计。
+4. 先跑 `python -m py_compile` 与 `pytest`。
+5. 更新本文件进度日志后再 commit/push。

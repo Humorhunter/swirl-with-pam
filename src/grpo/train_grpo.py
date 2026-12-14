@@ -55,6 +55,8 @@ def main():
         except Exception as e:
             if global_rank == 0: print(f"[Error] Failed to load {path}: {e}")
 
+    if not loaded_datasets:
+        raise RuntimeError(f"No train datasets could be loaded from {config.dataset_paths}")
     full_train_dataset = concatenate_datasets(loaded_datasets).shuffle(seed=42)
 
     eval_dataset = None
@@ -140,7 +142,7 @@ def main():
         use_cache=False,
         low_cpu_mem_usage=True,
     )
-    model.resize_token_embeddings(264192)
+    model.resize_token_embeddings(len(tokenizer))
 
     if config.gradient_checkpointing:
         model.gradient_checkpointing_enable()

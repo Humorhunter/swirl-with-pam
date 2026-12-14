@@ -1,7 +1,8 @@
 #!/bin/bash
 # ==============================================================================
 # Gemma 2B Liquid SFT 训练脚本
-# 数据: trajectory_sft (FDM+IDM prompt→action, 70K samples)
+# 数据: trajectory_sft (FDM 图像目标 + IDM/PAM 动作目标)
+# 只使用官方 train/val；测试集不得进入 SFT
 # 模型: models/Gemma_2B_Liquid (2.52B params, vocab 264192)
 # 用法: bash scripts/sft_trajectory.sh
 # ==============================================================================

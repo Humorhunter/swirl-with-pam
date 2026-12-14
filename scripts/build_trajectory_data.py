@@ -1,37 +1,45 @@
 #!/usr/bin/env python3
 """
-三体序列轨迹数据构建脚本（学生C/黄元涛）。
+Build aligned trajectory windows for the three-body model.
 
-把单步 transitions 组装成轨迹窗口，对齐 SEQ_INPUT_DESIGN 的三体设计:
+Timeline convention (see src/data/trajectory_windows.py):
 
-  FDM:  (O_{s..s+C-1}, A_{s..s+C-1})       → 生成 O_{s+C..s+C+N-1}
-  IDM:  (O_{s..s+C-1}, O_{s+C..s+C+N-1})   → 生成 A_{s+C..s+C+N-1}
-  PAM:  (A_{s..s+C-1})                      → 生成 A_{s+C..s+C+N-1}
+    T_i = (O_i, A_i, O_{i+1})
 
-每个 run 有 8 条连续 transition（t00-t07），天然构成轨迹。
-滑窗起始 s ∈ [0, 8 - (C+N)]，窗口数 = 8 - C - N + 1。
+For a window with C past and N future transitions:
 
-输入:
-  transitions/count/transitions.jsonl   单步 transition（按 run 分组、step 有序）
-  vq_tokens/actions_index.jsonl         transition_id → action
-  vq_tokens/dominoes/{run}/{frame}.pt   预编码 VQ token
+    FDM: (O_s..O_{s+C}, A_s..A_{s+C+N-1}) -> O_{s+C+1}..O_{s+C+N}
+    IDM: (O_s..O_{s+C+N})                  -> A_{s+C}..A_{s+C+N-1}
+    PAM: (A_s..A_{s+C-1})                  -> A_{s+C}..A_{s+C+N-1}
 
-输出（tokenized/ 下 HF Dataset）:
-  trajectory_fdm/{split}/hf_dataset     fdp_prompt_ids + action_ids
-  trajectory_idm/{split}/hf_dataset     idp_prompt_ids + action_ids
-  trajectory_pam/{split}/hf_dataset     pam_prompt_ids + action_ids
+The FDM prompt contains a teacher-forced future action plan. At inference
+that plan can be supplied by PAM.
 
-用法:
+Inputs:
+  transitions/count/transitions.jsonl        frame pairs + split
+  vq_tokens/actions_index.jsonl              transition_id -> action
+  vq_tokens/dominoes/{run}/{frame}.pt        pre-encoded VQ tokens
+
+Outputs (under <root>/tokenized):
+  trajectory_fdm/{split}/hf_dataset
+  trajectory_idm/{split}/hf_dataset
+  trajectory_pam/{split}/hf_dataset
+  trajectory.done.json
+
+Usage:
   python scripts/build_trajectory_data.py \
-      --dataset_root <root> --context_len 3 --gen_len 2
+      --dataset_root <root> --tokenizer_path <model> \
+      --context_len 3 --gen_len 2
 """
+
+from __future__ import annotations
 
 import argparse
 import json
-import random
 import sys
-from collections import defaultdict
+from collections import Counter
 from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 import torch
@@ -39,263 +47,343 @@ from datasets import Dataset
 from transformers import AutoTokenizer
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-for p in [REPO_ROOT, REPO_ROOT / "src"]:
+for p in (REPO_ROOT, REPO_ROOT / "src"):
     if str(p) not in sys.path:
         sys.path.append(str(p))
 
+from data.trajectory_windows import Transition, TrajectoryWindow, build_windows
 from utils import tokenizer_image_token, LIQUID_IMAGE_TOKEN_INDEX
 
-# 与 VQ 编码一致的图像 token 偏移
-IMAGE_VOCAB_OFFSET = 256000
-
-
 # ------------------------------------------------------------------ #
-# prompt 构造（对齐 src/liquid/tokenize_grpo_dataset.py 的 trajectory 方法）
+# Prompt construction
 # ------------------------------------------------------------------ #
 
-def build_fdm_prompt(tokenizer, vq_tokens_list: list, actions: list) -> tuple:
-    """
-    FDM: 交错 [O_0, A_0, O_1, A_1, ..., O_{C-1}, A_{C-1}] + "Predict next:<boi>"
-    返回 (prompt_ids, 图像块信息)
-    """
-    prompt_parts = []
-    for i in range(len(vq_tokens_list)):
-        prompt_parts.append(f'<boi><image><eoi>  Action: {actions[i]}')
-    prompt_parts.append("Predict the next observations:<boi>")
-    text_prompt = "\n".join(prompt_parts)
-
+def _interleave_images(
+    tokenizer,
+    text_prompt: str,
+    vq_tokens_list: Sequence[torch.Tensor],
+) -> Optional[torch.Tensor]:
+    """Replace each ``<image>`` placeholder with its VQ tokens."""
     text_ids = tokenizer_image_token(
-        text_prompt, tokenizer, LIQUID_IMAGE_TOKEN_INDEX, return_tensors='pt'
+        text_prompt, tokenizer, LIQUID_IMAGE_TOKEN_INDEX, return_tensors="pt"
     )
     img_indices = torch.where(text_ids == LIQUID_IMAGE_TOKEN_INDEX)[0]
     if len(img_indices) != len(vq_tokens_list):
         return None
 
-    segments = []
+    segments: List[torch.Tensor] = []
     prev = 0
     for i, idx in enumerate(img_indices):
         segments.append(text_ids[prev:idx])
-        segments.append(vq_tokens_list[i])
+        segments.append(vq_tokens_list[i].to(dtype=torch.long).reshape(-1))
         prev = idx + 1
     segments.append(text_ids[prev:])
-    prompt_ids = torch.cat(segments, dim=0)
-    return prompt_ids
-
-
-def build_idm_prompt(tokenizer, vq_tokens_list: list) -> torch.Tensor:
-    """
-    IDM: <boi><image><eoi> * (C+N) + "\nInfer the actions:<eos>"
-    """
-    prompt_text = '<boi><image><eoi>' * len(vq_tokens_list) + "\nInfer the actions:<eos>"
-    text_ids = tokenizer_image_token(
-        prompt_text, tokenizer, LIQUID_IMAGE_TOKEN_INDEX, return_tensors='pt'
-    )
-    img_indices = [-1] + torch.where(text_ids == LIQUID_IMAGE_TOKEN_INDEX)[0].tolist() + [text_ids.shape[0]]
-    if len(vq_tokens_list) != (len(img_indices) - 2):
-        return None
-
-    segments = []
-    for i in range(len(vq_tokens_list) + 1):
-        segments.append(text_ids[img_indices[i] + 1 : img_indices[i + 1]])
-        if i < len(vq_tokens_list):
-            segments.append(vq_tokens_list[i])
     return torch.cat(segments, dim=0)
 
 
-def build_pam_prompt(tokenizer, past_actions: list) -> torch.Tensor:
-    """PAM: "Action history: A_0  A_1 ... A_{C-1}\nPredict the next actions:<eos>" """
+def build_fdm_prompt(
+    tokenizer,
+    past_vq: Sequence[torch.Tensor],
+    past_actions: Sequence[str],
+    future_actions: Sequence[str],
+) -> Optional[torch.Tensor]:
+    """FDM prompt with interleaved history and a future action plan.
+
+    ``past_vq`` contains C+1 observations; ``past_actions`` contains C
+    actions.  The final past observation is not followed by an action in
+    the history block.  The N future actions are given as an explicit
+    action plan before the generation marker.
+    """
+    if len(past_vq) != len(past_actions) + 1:
+        return None
+
+    lines: List[str] = []
+    for i, _ in enumerate(past_vq):
+        line = "<boi><image><eoi>"
+        if i < len(past_actions):
+            line += f"  Action: {past_actions[i]}"
+        lines.append(line)
+
+    if future_actions:
+        lines.append("Future action plan: " + "  ".join(future_actions))
+    lines.append("Predict the next observations:<boi>")
+
+    return _interleave_images(tokenizer, "\n".join(lines), past_vq)
+
+
+def build_idm_prompt(
+    tokenizer,
+    all_vq: Sequence[torch.Tensor],
+) -> Optional[torch.Tensor]:
+    """IDM prompt: all C+N+1 observed frames, then infer actions."""
+    prompt_text = "<boi><image><eoi>" * len(all_vq) + "\nInfer the actions:<eos>"
+    return _interleave_images(tokenizer, prompt_text, all_vq)
+
+
+def build_pam_prompt(tokenizer, past_actions: Sequence[str]) -> torch.Tensor:
+    """PAM prompt: action history only."""
     past_str = "  ".join(past_actions)
     prompt_text = f"Action history: {past_str}\nPredict the next actions:<eos>"
-    return torch.tensor(tokenizer.encode(prompt_text, add_special_tokens=False), dtype=torch.long)
+    return torch.tensor(
+        tokenizer.encode(prompt_text, add_special_tokens=False), dtype=torch.long
+    )
 
 
 # ------------------------------------------------------------------ #
-# 主流程
+# Loading
 # ------------------------------------------------------------------ #
 
-def main():
+def _load_actions(root: Path) -> Dict[str, str]:
+    actions_file = root / "vq_tokens" / "actions_index.jsonl"
+    actions: Dict[str, str] = {}
+    with open(actions_file, encoding="utf-8") as f:
+        for line in f:
+            row = json.loads(line)
+            actions[row["transition_id"]] = row["action"]
+    return actions
+
+
+def _load_transitions(
+    root: Path, actions: Dict[str, str]
+) -> tuple[List[Transition], int]:
+    transitions_file = root / "transitions" / "count" / "transitions.jsonl"
+    transitions: List[Transition] = []
+    missing_action = 0
+
+    with open(transitions_file, encoding="utf-8") as f:
+        for line in f:
+            row = json.loads(line)
+            action = row.get("action") or actions.get(row["transition_id"])
+            if not action:
+                missing_action += 1
+                continue
+            transitions.append(
+                Transition(
+                    transition_id=row["transition_id"],
+                    run_id=row["run_id"],
+                    frame_from=int(row["frame_from"]),
+                    frame_to=int(row["frame_to"]),
+                    action=action,
+                    split=row["split"],
+                    step=row.get("step"),
+                )
+            )
+
+    return transitions, missing_action
+
+
+def _vq_loader(root: Path):
+    vq_root = root / "vq_tokens" / "dominoes"
+    cache: Dict[tuple[str, int], torch.Tensor] = {}
+
+    def get_vq(run_id: str, frame: int) -> torch.Tensor:
+        key = (run_id, frame)
+        if key not in cache:
+            tensor = torch.load(
+                vq_root / run_id / f"{frame:04d}.pt", map_location="cpu"
+            )
+            cache[key] = tensor.to(dtype=torch.long).reshape(-1)
+        return cache[key]
+
+    return get_vq
+
+
+# ------------------------------------------------------------------ #
+# Sample conversion
+# ------------------------------------------------------------------ #
+
+def _flat_future_image_ids(
+    future_vq: Sequence[torch.Tensor], eoi_id: int
+) -> List[int]:
+    parts: List[int] = []
+    for frame in future_vq:
+        parts.extend(int(x) for x in frame.tolist())
+        parts.append(eoi_id)
+    return parts
+
+
+def _common_metadata(window: TrajectoryWindow) -> Dict[str, Any]:
+    return {
+        "transition_id": window.transition_id,
+        "run_id": window.run_id,
+        "window_start": window.window_start,
+        "split": window.split,
+        "past_actions": list(window.past_actions),
+        "future_actions": list(window.future_actions),
+        "num_past_frames": len(window.past_obs_frames),
+        "num_future_frames": len(window.future_obs_frames),
+    }
+
+
+def build_task_samples(
+    window: TrajectoryWindow,
+    get_vq,
+    tokenizer,
+) -> Dict[str, Optional[Dict[str, Any]]]:
+    """Build fdm/idm/pam samples for one aligned window."""
+    all_frames = list(window.all_obs_frames)
+    all_vq = [get_vq(window.run_id, frame) for frame in all_frames]
+    c = window.context_len
+    n = window.gen_len
+
+    past_vq = all_vq[: c + 1]
+    future_vq = all_vq[c + 1 :]
+    if len(future_vq) != n:
+        raise ValueError(
+            f"{window.transition_id}: expected {n} future frames, got {len(future_vq)}"
+        )
+
+    eoi_id = tokenizer.encode("<eoi>", add_special_tokens=False)[-1]
+    future_image_ids = _flat_future_image_ids(future_vq, eoi_id)
+
+    future_action_text = "  ".join(window.future_actions)
+    past_action_text = "  ".join(window.past_actions)
+    future_action_ids = tokenizer.encode(
+        future_action_text, add_special_tokens=False
+    )
+    past_action_ids = tokenizer.encode(past_action_text, add_special_tokens=False)
+
+    common = _common_metadata(window)
+    common.update(
+        {
+            "action_ids": list(future_action_ids),
+            "future_action_ids": list(future_action_ids),
+            "past_action_ids": list(past_action_ids),
+            "raw_action": future_action_text,
+            "frame_image_ids": [frame.tolist() for frame in all_vq],
+            "future_image_ids": future_image_ids,
+            # Kept for the current single-step reward module. The per-frame
+            # images above are the authoritative representation.
+            "source_image_ids": past_vq[-1].tolist(),
+            "target_image_ids": future_vq[0].tolist(),
+        }
+    )
+
+    fdm_prompt = build_fdm_prompt(
+        tokenizer, past_vq, window.past_actions, window.future_actions
+    )
+    idm_prompt = build_idm_prompt(tokenizer, all_vq)
+    pam_prompt = build_pam_prompt(tokenizer, window.past_actions)
+
+    fdm = None
+    if fdm_prompt is not None:
+        fdm = dict(common)
+        fdm["fdp_prompt_ids"] = fdm_prompt.tolist()
+
+    idm = None
+    if idm_prompt is not None:
+        idm = dict(common)
+        idm["idp_prompt_ids"] = idm_prompt.tolist()
+
+    pam = dict(common)
+    pam["pam_prompt_ids"] = pam_prompt.tolist()
+
+    return {"trajectory_fdm": fdm, "trajectory_idm": idm, "trajectory_pam": pam}
+
+
+def _save_task(root: Path, task: str, samples: Sequence[Dict[str, Any]]) -> None:
+    out_root = root / "tokenized"
+    for split in ("train", "val", "id_test", "ood_test"):
+        split_samples = [s for s in samples if s["split"] == split]
+        if not split_samples:
+            continue
+
+        clean = [
+            {
+                k: (np.array(v, dtype=np.int64) if isinstance(v, list) and v and isinstance(v[0], int) else v)
+                for k, v in sample.items()
+            }
+            for sample in split_samples
+        ]
+        ds = Dataset.from_list(clean)
+        out_dir = out_root / task / split / "hf_dataset"
+        ds.save_to_disk(str(out_dir))
+        print(f"  {task}/{split}: {len(ds)} -> {out_dir}")
+
+
+def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset_root", type=Path, required=True)
-    parser.add_argument("--tokenizer_path", type=str,
-                        default="/home/huangyt24-srt/swirl/models/Liquid_V1_7B")
-    parser.add_argument("--context_len", type=int, default=3,
-                        help="Context transitions (observations+actions) in window")
-    parser.add_argument("--gen_len", type=int, default=2,
-                        help="Future transitions to predict in window")
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--tokenizer_path",
+        type=str,
+        default=str(REPO_ROOT / "models" / "Gemma_2B_Liquid"),
+    )
+    parser.add_argument("--context_len", type=int, default=3)
+    parser.add_argument("--gen_len", type=int, default=2)
     parser.add_argument("--limit", type=int, default=None, help="Testing: limit runs")
     args = parser.parse_args()
 
-    random.seed(args.seed)
-    root = args.dataset_root
-    C, N = args.context_len, args.gen_len
+    if args.context_len < 1 or args.gen_len < 1:
+        raise ValueError("--context_len and --gen_len must both be >= 1")
 
-    # 每个 run 只有 8 条 transition，窗口需要 C + N 条
-    MAX_TRANSITIONS_PER_RUN = 8
-    if C + N > MAX_TRANSITIONS_PER_RUN:
-        raise ValueError(
-            f"context_len({C}) + gen_len({N}) = {C + N} > {MAX_TRANSITIONS_PER_RUN} "
-            f"(每 run 最多 {MAX_TRANSITIONS_PER_RUN} 条 transition)。"
-            f"请减小 context_len 或 gen_len。"
-        )
-    windows_per_run = MAX_TRANSITIONS_PER_RUN - C - N + 1
-    print(f"窗口配置: context={C}, gen={N}, 每 run 窗口数={windows_per_run}")
-
-    tokenizer = AutoTokenizer.from_pretrained(args.tokenizer_path, padding_side='left')
+    tokenizer = AutoTokenizer.from_pretrained(args.tokenizer_path, padding_side="left")
     print(f"Tokenizer: vocab={len(tokenizer)}")
 
-    # ---- 读取 transitions（按 run 分组、按 step 排序） ----
-    transitions_file = root / "transitions" / "count" / "transitions.jsonl"
-    run_transitions = defaultdict(list)
-    with open(transitions_file) as f:
-        for line in f:
-            t = json.loads(line)
-            run_transitions[t["run_id"]].append(t)
-    # 按 step 排序
-    for run_id in run_transitions:
-        run_transitions[run_id].sort(key=lambda t: t["step"])
-    print(f"Runs: {len(run_transitions)}")
-
+    actions = _load_actions(args.dataset_root)
+    transitions, missing_action = _load_transitions(args.dataset_root, actions)
     if args.limit:
-        run_transitions = dict(list(run_transitions.items())[:args.limit])
-        print(f"[TEST] Limited to {len(run_transitions)} runs")
+        run_ids = list(dict.fromkeys(t.run_id for t in transitions))[: args.limit]
+        allowed = set(run_ids)
+        transitions = [t for t in transitions if t.run_id in allowed]
+        print(f"[TEST] Limited to {len(allowed)} runs")
 
-    # ---- 读取 actions ----
-    actions_file = root / "vq_tokens" / "actions_index.jsonl"
-    actions_map = {}
-    with open(actions_file) as f:
-        for line in f:
-            r = json.loads(line)
-            actions_map[r["transition_id"]] = r["action"]
-    print(f"Actions: {len(actions_map)}")
+    stats: Dict[str, int] = {}
+    windows = build_windows(
+        transitions,
+        context_len=args.context_len,
+        gen_len=args.gen_len,
+        strict=False,
+        stats=stats,
+    )
+    print(
+        f"Runs: {len({t.run_id for t in transitions})}, "
+        f"windows: {len(windows)}, "
+        f"missing actions: {missing_action}, skip stats: {dict(stats)}"
+    )
 
-    # ---- 加载 VQ token（缓存 per run） ----
-    vq_root = root / "vq_tokens" / "dominoes"
-    vq_cache = {}
+    get_vq = _vq_loader(args.dataset_root)
+    samples: Dict[str, List[Dict[str, Any]]] = {
+        "trajectory_fdm": [],
+        "trajectory_idm": [],
+        "trajectory_pam": [],
+    }
+    conversion_skips: Counter[str] = Counter()
 
-    def get_vq(run_id, frame):
-        """加载某帧的 VQ token（帧号 4 位补零）。"""
-        key = (run_id, frame)
-        if key not in vq_cache:
-            vq_cache[key] = torch.load(
-                vq_root / run_id / f"{frame:04d}.pt", map_location='cpu'
-            )
-        return vq_cache[key]
-
-    # ---- 滑窗构建 ----
-    fdm_data, idm_data, pam_data = [], [], []
-    skipped = 0
-
-    for run_id, trans in run_transitions.items():
-        m = len(trans)  # 每个 run 8 条 transition
-        if m < C + N:
-            skipped += 1
+    for window in windows:
+        try:
+            built = build_task_samples(window, get_vq, tokenizer)
+        except (KeyError, FileNotFoundError, ValueError) as exc:
+            conversion_skips[str(exc)] += 1
             continue
 
-        for s in range(m - C - N + 1):
-            # 窗口内 transition: [s, s+C+N-1]
-            past_trans = trans[s : s + C]
-            future_trans = trans[s + C : s + C + N]
-
-            # 观测帧号
-            #   past: T_s.input=O_s, ..., T_{s+C-1}.input=O_{s+C-1}
-            #   future: T_{s+C-1}.output=O_{s+C}, ..., T_{s+C+N-2}.output=O_{s+C+N-1}
-            past_obs_frames = [t["frame_from"] for t in past_trans]          # [O_s..O_{s+C-1}]
-            future_obs_frames = [t["frame_to"] for t in future_trans]        # [O_{s+C}..O_{s+C+N-1}]
-            # 注意: future 的 frame_to 需要向后错一位才是 [O_{s+C}..]，
-            # 但 transition 的 frame_to 就是下一帧，恰好连续
-            #   验证: T_{s+C-1}.frame_to = O_{s+C}, 但这里取的是 future_trans 的 frame_to
-            #   改为用 past 最后一帧的 frame_to + future 逐帧推进更安全
-            # 修正: 用连续帧号构造
-            base = past_obs_frames[-1]  # O_{s+C-1}
-            dt = future_trans[0]["frame_to"] - future_trans[0]["frame_from"]  # 15
-            future_obs_frames = [base + (i + 1) * dt for i in range(N)]       # [O_{s+C}..O_{s+C+N-1}]
-
-            past_actions = [t["action"] for t in past_trans]                  # [A_s..A_{s+C-1}]
-            future_actions = [t["action"] for t in future_trans]              # [A_{s+C}..A_{s+C+N-1}]
-
-            # 校验 action 存在
-            past_act_text = [actions_map.get(t["transition_id"]) for t in past_trans]
-            future_act_text = [actions_map.get(t["transition_id"]) for t in future_trans]
-            if None in past_act_text or None in future_act_text:
-                skipped += 1
+        for task, sample in built.items():
+            if sample is None:
+                conversion_skips[task] += 1
                 continue
+            samples[task].append(sample)
 
-            # 加载 VQ tokens
-            past_vq = [get_vq(run_id, f) for f in past_obs_frames]           # C 帧
-            future_vq = [get_vq(run_id, f) for f in future_obs_frames]       # N 帧
+    for task, task_samples in samples.items():
+        _save_task(args.dataset_root, task, task_samples)
 
-            split = past_trans[0]["split"]
-
-            # ---- FDM ----
-            fdm_prompt = build_fdm_prompt(tokenizer, past_vq, past_act_text)
-            if fdm_prompt is not None:
-                fdm_action_ids = tokenizer.encode(" ".join(future_act_text), add_special_tokens=False)
-                fdm_data.append({
-                    "fdp_prompt_ids": fdm_prompt.numpy().tolist(),
-                    "action_ids": list(fdm_action_ids),
-                    "raw_action": " ".join(future_act_text),
-                    "split": split,
-                    "transition_id": f"{run_id}__s{s}",
-                })
-
-            # ---- IDM ----
-            idm_prompt = build_idm_prompt(tokenizer, past_vq + future_vq)
-            if idm_prompt is not None:
-                idm_action_ids = tokenizer.encode(" ".join(future_act_text), add_special_tokens=False)
-                idm_data.append({
-                    "idp_prompt_ids": idm_prompt.numpy().tolist(),
-                    "action_ids": list(idm_action_ids),
-                    "raw_action": " ".join(future_act_text),
-                    "split": split,
-                    "transition_id": f"{run_id}__s{s}",
-                })
-
-            # ---- PAM ----
-            pam_prompt = build_pam_prompt(tokenizer, past_act_text)
-            pam_action_ids = tokenizer.encode(" ".join(future_act_text), add_special_tokens=False)
-            pam_data.append({
-                "pam_prompt_ids": pam_prompt.numpy().tolist(),
-                "action_ids": list(pam_action_ids),
-                "raw_action": " ".join(future_act_text),
-                "split": split,
-                "transition_id": f"{run_id}__s{s}",
-            })
-
-    print(f"\nBuilt: FDM={len(fdm_data)}, IDM={len(idm_data)}, PAM={len(pam_data)}, skipped={skipped}")
-
-    # ---- 保存为 HF Dataset ----
-    out_root = root / "tokenized"
-    for task, samples in [("trajectory_fdm", fdm_data), ("trajectory_idm", idm_data), ("trajectory_pam", pam_data)]:
-        for split in ["train", "val", "id_test", "ood_test"]:
-            split_samples = [s for s in samples if s["split"] == split]
-            if not split_samples:
-                continue
-            # 去掉 split 字段
-            clean = [{k: v for k, v in s.items() if k != "split"} for s in split_samples]
-            ds = Dataset.from_list([
-                {k: (np.array(v, dtype=np.int64) if isinstance(v, list) else v)
-                 for k, v in ex.items()}
-                for ex in clean
-            ])
-            out_dir = out_root / task / split / "hf_dataset"
-            ds.save_to_disk(str(out_dir))
-            print(f"  {task}/{split}: {len(ds)} → {out_dir}")
-
-    # 写 done 文件
     done = {
-        "task": "三体序列轨迹数据构建 (学生C/黄元涛)",
-        "context_len": C,
-        "gen_len": N,
-        "window_count_per_run": max(0, 8 - C - N + 1),
-        "fdm_total": len(fdm_data),
-        "idm_total": len(idm_data),
-        "pam_total": len(pam_data),
-        "skipped": skipped,
+        "context_len": args.context_len,
+        "gen_len": args.gen_len,
+        "windows": len(windows),
+        "missing_action": missing_action,
+        "window_skip_stats": dict(stats),
+        "conversion_skips": dict(conversion_skips),
+        "fdm_total": len(samples["trajectory_fdm"]),
+        "idm_total": len(samples["trajectory_idm"]),
+        "pam_total": len(samples["trajectory_pam"]),
     }
-    with open(out_root / "trajectory.done.json", "w") as f:
+    out_root = args.dataset_root / "tokenized"
+    out_root.mkdir(parents=True, exist_ok=True)
+    with open(out_root / "trajectory.done.json", "w", encoding="utf-8") as f:
         json.dump(done, f, indent=2, ensure_ascii=False)
-    print(f"\n✅ Done. 交接文件: {out_root}/trajectory.done.json")
+
+    print(f"\nBuilt: {done}")
+    print(f"Done marker: {out_root / 'trajectory.done.json'}")
 
 
 if __name__ == "__main__":

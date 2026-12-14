@@ -18,6 +18,7 @@ import json
 import math
 import os
 import sys
+from pathlib import Path
 
 import deepspeed
 import torch
@@ -36,7 +37,10 @@ from tqdm import tqdm
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model_path", type=str, default="models/Gemma_2B_Liquid")
-    parser.add_argument("--data_path", type=str, required=True)
+    parser.add_argument("--data_path", type=str, required=True,
+                        help="SFT root with train/val/hf_dataset, or a single HF dataset")
+    parser.add_argument("--val_data_path", type=str, default=None,
+                        help="Optional separate validation root. Defaults to data_path/val.")
     parser.add_argument("--output_dir", type=str, default="rlwm-checkpoints/Gemma_2B_Liquid-sft")
     parser.add_argument("--num_epochs", type=int, default=3)
     parser.add_argument("--batch_size", type=int, default=1)
@@ -109,6 +113,45 @@ def save_model_final(args, model_engine, model, tokenizer, is_main):
             print(f"  [WARN] Final save failed: {e}", flush=True)
 
 
+def _resolve_split_dir(path: Path, split: str) -> Path | None:
+    """Return a saved HF dataset directory for ``split`` if present."""
+    candidates = [path / split / "hf_dataset", path / split]
+    for candidate in candidates:
+        if (candidate / "state.json").exists() or (candidate / "dataset_info.json").exists():
+            return candidate
+    return None
+
+
+def load_train_val(data_path: str, val_data_path: str | None, seed: int, is_main: bool):
+    """Load official train/val splits, falling back to a random split.
+
+    The fallback is intentionally loud: random sliding-window splits leak
+    overlapping windows and must not be used for paper numbers.
+    """
+    root = Path(data_path)
+    train_dir = _resolve_split_dir(root, "train")
+    val_root = Path(val_data_path) if val_data_path else root
+    val_dir = _resolve_split_dir(val_root, "val")
+
+    if train_dir is not None:
+        train_ds = load_from_disk(str(train_dir))
+        if val_dir is not None:
+            val_ds = load_from_disk(str(val_dir))
+            if is_main:
+                print(f"Using official train/val: {train_dir} / {val_dir}")
+            return train_ds, val_ds
+
+    # Backward-compatible fallback for old single-dataset artifacts.
+    dataset = load_from_disk(str(root))
+    if is_main:
+        print(
+            "[WARN] No official train/val directories found; using a random "
+            "90/10 split. This is NOT valid for paper evaluation."
+        )
+    split = dataset.train_test_split(test_size=0.1, seed=seed)
+    return split["train"], split["test"]
+
+
 def main():
     args = parse_args()
 
@@ -138,7 +181,7 @@ def main():
         use_cache=False,
         low_cpu_mem_usage=True,
     )
-    model.resize_token_embeddings(264192)
+    model.resize_token_embeddings(len(tokenizer))
     model.gradient_checkpointing_enable()
     model = model.to(device)
 
@@ -149,14 +192,13 @@ def main():
     # Dataset
     if is_main:
         print(f"Loading dataset from {args.data_path}")
-    dataset = load_from_disk(args.data_path)
+    train_ds, val_ds = load_train_val(
+        args.data_path, args.val_data_path, seed=args.seed, is_main=is_main
+    )
     if args.debug:
-        dataset = dataset.select(range(min(100, len(dataset))))
-
-    # Split 90/10 train/val
-    ds_split = dataset.train_test_split(test_size=0.1, seed=args.seed)
-    train_ds = ds_split["train"]
-    val_ds = ds_split["test"]
+        train_ds = train_ds.select(range(min(100, len(train_ds))))
+        if val_ds is not None:
+            val_ds = val_ds.select(range(min(20, len(val_ds))))
 
     if world_size > 1:
         train_ds = train_ds.shard(num_shards=world_size, index=global_rank)
@@ -171,7 +213,8 @@ def main():
     )
 
     if is_main:
-        print(f"Train samples: {len(train_ds)}, Val samples: {len(val_ds)}")
+        val_size = len(val_ds) if val_ds is not None else 0
+        print(f"Train samples: {len(train_ds)}, Val samples: {val_size}")
         print(f"Batch size: {args.batch_size}, Grad accum: {args.gradient_accumulation}")
         print(f"Effective batch: {args.batch_size * args.gradient_accumulation * world_size}")
 
@@ -292,7 +335,7 @@ def main():
                             print(f"  Saved DS checkpoint to {ds_path}", flush=True)
 
         # End of epoch — validation (main only), then save (all ranks)
-        if is_main:
+        if is_main and val_ds is not None:
             model.eval()
             val_losses = []
             val_loader = DataLoader(

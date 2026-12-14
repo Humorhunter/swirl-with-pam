@@ -13,7 +13,7 @@ if int(os.environ.get("RANK", 0)) != 0:
     os.environ["WANDB_MODE"] = "disabled"
 
 from dataclasses import dataclass, field
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from transformers import AutoTokenizer, AutoModelForCausalLM, HfArgumentParser
 from datasets import load_from_disk, concatenate_datasets
 from trl import GRPOConfig, ModelConfig
@@ -28,6 +28,7 @@ from reward_module import FDPRewardModule
 @dataclass
 class LiquidGRPOConfig(GRPOConfig):
     dataset_paths: List[str] = field(default_factory=list)
+    eval_dataset_path: Optional[str] = field(default=None, metadata={"help": "Path to tokenized validation dataset"})
     chunk_size: int = field(default=4)
     max_completion_length: int = field(default=128, metadata={"help": "Max text tokens for IDP"})
     our_temperature: float = field(default=0.8, metadata={"help": "GRPO decoding temperature for IDP"})
@@ -57,8 +58,19 @@ def main():
         except Exception as e:
             print(f"[Error] Failed to load {path}: {e}")
 
+    if not loaded_datasets:
+        raise RuntimeError(f"No train datasets could be loaded from {config.dataset_paths}")
     full_dataset = concatenate_datasets(loaded_datasets)
     full_dataset = full_dataset.shuffle(seed=42)
+
+    eval_dataset = None
+    if config.eval_dataset_path:
+        try:
+            eval_dataset = load_from_disk(config.eval_dataset_path)
+            if global_rank == 0:
+                print(f"Loaded eval dataset: {len(eval_dataset)} samples")
+        except Exception as e:
+            print(f"[Error] Failed to load eval dataset {config.eval_dataset_path}: {e}")
 
     if global_rank == 0:
         print(f"Total Global Samples: {len(full_dataset)}")
@@ -126,7 +138,7 @@ def main():
         use_cache=False,
         low_cpu_mem_usage=True,
     )
-    model.resize_token_embeddings(264192)
+    model.resize_token_embeddings(len(tokenizer))
 
     if config.gradient_checkpointing:
         model.gradient_checkpointing_enable()
@@ -135,6 +147,7 @@ def main():
         model=model,
         args=config,
         train_dataset=full_dataset,
+        eval_dataset=eval_dataset,
         processing_class=tokenizer,
         reward_funcs=[reward_module],
         data_collator=collate_fn,

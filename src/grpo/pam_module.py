@@ -132,14 +132,20 @@ class PAMRewardModule:
         **kwargs,
     ) -> torch.Tensor:
         """
-        PAM 奖励计算。
+        PAM scoring in two explicit modes.
 
-        prompt 中已经包含过去动作序列，completion 是策略生成的未来动作，
-        action_input_ids 是真实未来动作。构造:
-          [bos, prompt_actions, generated_actions, instruction, eos, TRUE_future_actions]
+        Generated-action mode (``action_input_ids is None``):
+          [bos, prompt, completion]
+          reward = mean log P(completion | prompt)
 
-        计算: P(TRUE_future_actions | prompt + generated)
-        等价于: 生成的未来动作与真实未来动作的一致性
+        True-action mode (``action_input_ids`` supplied):
+          [bos, prompt, completion, eos, true_action]
+          reward = mean log P(true_action | prompt, completion)
+
+        The old implementation always bundled the true action and appended a
+        second instruction, which made the score ambiguous.  Keeping the two
+        modes separate prevents a constant true-prior score from being used
+        as if it were a policy reward.
         """
         self.to_device()
 
@@ -155,30 +161,26 @@ class PAMRewardModule:
                 completion = completions[i].to(self.target_device)
             else:
                 completion = torch.tensor([], device=self.target_device)
+            completion = completion[completion != self.pad_id] if completion.numel() else completion
 
-            if action_input_ids is not None:
-                action = action_input_ids[i].to(self.target_device)
+            if action_input_ids is None:
+                # Score what the policy actually generated.
+                full_seq = torch.cat([bos, prompt, completion], dim=0)
+                labels = torch.full_like(full_seq, -100)
+                labels[len(bos) + len(prompt):] = completion
             else:
-                action = torch.tensor([], device=self.target_device)
-
-            # 构造评估序列:
-            # [bos] prompt_text(过去动作) [completion(生成动作)] instruction [eos] TRUE_action
-            seq_parts = [bos, prompt]
-
-            if completion.numel() > 0:
-                seq_parts.append(completion)
-
-            seq_parts.extend([self.pam_instruction_tensor, eos])
-
-            seq = torch.cat(seq_parts, dim=0)
-            full_seq = torch.cat([seq, action], dim=0)
-
-            # labels: 只有 TRUE_action 部分参与 loss
-            labels = torch.full_like(full_seq, -100)
-            labels[seq.shape[0] :] = action
+                action = action_input_ids[i].to(self.target_device)
+                prefix = torch.cat([bos, prompt, completion, eos], dim=0)
+                full_seq = torch.cat([prefix, action], dim=0)
+                labels = torch.full_like(full_seq, -100)
+                if action.numel() > 0:
+                    labels[len(prefix):] = action
 
             batch_input_ids.append(full_seq)
             batch_labels.append(labels)
+
+        if not batch_input_ids:
+            return torch.zeros(len(prompts), device=self.target_device)
 
         # padding
         max_len = max(x.size(0) for x in batch_input_ids)
@@ -214,7 +216,7 @@ class PAMRewardModule:
             seq_loss = token_losses.sum(dim=1)
             valid_count = (shift_labels != -100).sum(dim=1).float().clamp(min=1.0)
             per_token_loss = seq_loss / valid_count
-            rewards = -per_token_loss.clamp(min=-10.0)
+            rewards = (-per_token_loss).clamp(min=-10.0)
 
         return rewards
 

@@ -1,6 +1,6 @@
 import torch
 import torch.nn.functional as F
-from typing import Dict, Union, Optional, Any
+from typing import Dict, Union, Optional, Any, List
 from trl import GRPOTrainer
 from transformers import DataCollator, LogitsProcessor, LogitsProcessorList
 from torch.utils.data import DataLoader, RandomSampler
@@ -19,7 +19,10 @@ class LiquidTextTokenLogitsProcessor(LogitsProcessor):
         return scores
 
 class LiquidGRPOTrainer(GRPOTrainer):
-    def __init__(self, processing_class, reward_funcs, data_collator: Optional[DataCollator] = None, **kwargs):
+    def __init__(self, processing_class, reward_funcs,
+                 data_collator: Optional[DataCollator] = None,
+                 reward_weights: Optional[List[float]] = None,
+                 ref_model_provider=None, **kwargs):
         if "args" in kwargs:
             kwargs["args"].use_vllm = False
         super().__init__(processing_class=processing_class, reward_funcs=reward_funcs, **kwargs)
@@ -27,7 +30,13 @@ class LiquidGRPOTrainer(GRPOTrainer):
         if data_collator is not None:
             self.data_collator = data_collator
 
-        self.ref_model_provider = reward_funcs[0] if isinstance(reward_funcs, list) else reward_funcs
+        self.reward_funcs = reward_funcs if isinstance(reward_funcs, list) else [reward_funcs]
+        if reward_weights is None:
+            reward_weights = [1.0] * len(self.reward_funcs)
+        if len(reward_weights) != len(self.reward_funcs):
+            raise ValueError("reward_weights length must match reward_funcs")
+        self.reward_weights = [float(x) for x in reward_weights]
+        self.ref_model_provider = ref_model_provider or self.reward_funcs[0]
 
         self.max_gen_len = getattr(self.args, "max_completion_length", 128)
         self.our_temperature = getattr(self.args, "our_temperature", 0.8)
@@ -193,12 +202,21 @@ class LiquidGRPOTrainer(GRPOTrainer):
             ref_lp = ref_log_probs_full[:, start_idx:]
             all_ref_log_probs.append(ref_lp)
 
-            r = self.ref_model_provider(
-                source_image_ids=src_chunk,
-                target_image_ids=tgt_chunk,
-                completions=c_chunk
-            )
-            all_rewards.append(r)
+            reward_parts = []
+            for reward_fn, weight in zip(self.reward_funcs, self.reward_weights):
+                if weight == 0:
+                    continue
+                reward_fn.to_device()
+                r_i = reward_fn(
+                    source_image_ids=src_chunk,
+                    target_image_ids=tgt_chunk,
+                    completions=c_chunk,
+                )
+                reward_parts.append(weight * r_i)
+                reward_fn.to_cpu()
+            if not reward_parts:
+                raise RuntimeError("all reward functions have zero weight")
+            all_rewards.append(torch.stack(reward_parts, dim=0).sum(dim=0))
 
         rewards = torch.cat(all_rewards, dim=0)
         ref_log_probs = torch.cat(all_ref_log_probs, dim=0)

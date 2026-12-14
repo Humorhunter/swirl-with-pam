@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from grpo.three_body_train import collate_fn
+
+
+class DummyTokenizer:
+    pad_token_id = 0
+
+
+def test_fdm_collate_has_prompt_and_actions_only():
+    examples = [
+        {"fdp_prompt_ids": [1, 2, 3], "future_action_ids": [9, 10]},
+        {"fdp_prompt_ids": [4, 5], "future_action_ids": [11]},
+    ]
+
+    batch = collate_fn(examples, DummyTokenizer(), "fdm")
+
+    assert batch["input_ids"].tolist() == [[1, 2, 3], [0, 4, 5]]
+    assert "source_image_ids" not in batch
+    assert len(batch["action_input_ids"]) == 2
+
+
+def test_idm_collate_requires_and_returns_image_pairs():
+    examples = [
+        {
+            "idp_prompt_ids": [1, 2],
+            "future_action_ids": [9, 10],
+            "source_image_ids": [100, 101],
+            "target_image_ids": [102, 103],
+        }
+    ]
+
+    batch = collate_fn(examples, DummyTokenizer(), "idm")
+
+    assert batch["source_image_ids"][0].tolist() == [100, 101]
+    assert batch["target_image_ids"][0].tolist() == [102, 103]
+
+
+def test_pam_collate_uses_pam_prompt_and_legacy_action_field_is_not_required():
+    examples = [
+        {
+            "pam_prompt_ids": [1],
+            "future_action_ids": [9, 10],
+            "source_image_ids": [100],
+            "target_image_ids": [101],
+        }
+    ]
+
+    batch = collate_fn(examples, DummyTokenizer(), "pam")
+
+    assert batch["input_ids"].tolist() == [[1]]
+    assert batch["action_input_ids"][0].tolist() == [9, 10]
