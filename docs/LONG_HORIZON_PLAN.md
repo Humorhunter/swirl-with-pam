@@ -155,8 +155,8 @@ SFT labels：
 - [x] `grpo_idp/train_grpo.py` 增加 `eval_dataset_path` 并真正使用 eval。
 - [x] IDM collate 与规范数据字段一致（使用 `idp_prompt_ids` 与首对图像）。
 - [x] FDM/IDM 的 `resize_token_embeddings` 改为 tokenizer 长度。
-- [ ] 修 batch>1 的 chunk/prompt 顺序。
-- [ ] 加 collate / 顺序单元测试。
+- [x] 修 batch>1 的 chunk/prompt 顺序。
+- [x] 加 collate / 顺序单元测试。
 
 ### Stage 4：三体调度
 
@@ -211,9 +211,10 @@ python -m pytest tests/ -q
 - Stage 0/1 完成；Stage 2 数据/SFT 入口完成；Stage 3 的 eval/resize 完成。
 - 已新增 canonical window builder 及测试；`build_trajectory_data.py`、`build_sft_data.py` 已重写；SFT 只读官方 train/val。
 - 已修 `PAMRewardModule` 的 clamp 与两种打分模式；三体已按 phase 选择 trainer、配置与 collate；reward 已改为多函数加权。
-- 已新增 fake-data builder roundtrip 测试和 three-body collate 测试；当前 `pytest tests/ -q` 为 16 passed，所有修改文件 `py_compile` 通过。
+- 已新增 fake-data builder roundtrip 测试和 three-body collate 测试；当前 `pytest tests/ -q` 为 18 passed，所有修改文件 `py_compile` 通过。
+- 已新增 `src/grpo/rollout_order.py`，修复 GRPO chunked generation 的 prompt/generation 顺序，并加单元测试。
 - 已提交并推送：`a784e98` (`main`)。本次提交包含：`scripts/build_trajectory_data.py`、`scripts/build_sft_data.py`、`scripts/sft_trajectory.py/.sh`、`src/data/trajectory_windows.py`、`src/grpo/*`、`src/grpo_idp/*`、`tests/*`、本文件。
-- 仍未完成：三体 reward 集合（IDM/PAM 相位）、FDM/IDM 多帧 reward 接口、KL reference 与 reward 分离、GRPO batch chunk 顺序、FDM 图像 token `<eoi>` 对齐、真实数据/权重 smoke。
+- 仍未完成：三体 reward 集合（IDM/PAM 相位）、FDM/IDM 多帧 reward 接口、KL reference 与 reward 分离、FDM 图像 token `<eoi>` 对齐、真实数据/权重 smoke。
 - 未访问外部数据；所有测试均为 fake/synthetic。
 
 ## 7. 恢复上下文时的检查清单

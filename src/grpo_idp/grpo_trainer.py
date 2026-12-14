@@ -4,6 +4,8 @@ from typing import Dict, Union, Optional, Any, List
 from trl import GRPOTrainer
 from transformers import DataCollator, LogitsProcessor, LogitsProcessorList
 from torch.utils.data import DataLoader, RandomSampler
+
+from grpo.rollout_order import interleave_generation_chunks
 class LiquidTextTokenLogitsProcessor(LogitsProcessor):
     """
     Strictly forces the model to generate ONLY tokens within the TEXT vocabulary range.
@@ -84,8 +86,8 @@ class LiquidGRPOTrainer(GRPOTrainer):
         num_generations = self.num_generations
         chunk_size = getattr(self.args, "chunk_size", 4)
 
-        all_completion_ids = []
-        all_completion_log_probs = []
+        completion_chunks = []
+        logprob_chunks = []
 
 
         self.ref_model_provider.to_cpu()
@@ -130,8 +132,8 @@ class LiquidGRPOTrainer(GRPOTrainer):
                     log_probs = F.log_softmax(step_logits, dim=-1)
                     token_log_probs = torch.gather(log_probs, 2, completion_ids.unsqueeze(-1)).squeeze(-1)
 
-                    all_completion_ids.append(completion_ids)
-                    all_completion_log_probs.append(token_log_probs)
+                    completion_chunks.append((completion_ids, current_n))
+                    logprob_chunks.append((token_log_probs, current_n))
 
                     del gen_outputs, step_logits, full_ids
             except Exception as e:
@@ -143,25 +145,13 @@ class LiquidGRPOTrainer(GRPOTrainer):
         if was_training:
             unwrapped_model.train()
 
-        max_len = max([c.size(1) for c in all_completion_ids])
-
-        padded_ids = []
-        padded_log_probs = []
         pad_token_id = self.processing_class.pad_token_id
-
-        for ids, logs in zip(all_completion_ids, all_completion_log_probs):
-            curr_len = ids.size(1)
-            if curr_len < max_len:
-                diff = max_len - curr_len
-                padded_ids.append(F.pad(ids, (0, diff), value=pad_token_id))
-                padded_log_probs.append(F.pad(logs, (0, diff), value=0.0))
-            else:
-                padded_ids.append(ids)
-                padded_log_probs.append(logs)
-
-        completion_ids = torch.cat(padded_ids, dim=0)
-        completion_log_probs = torch.cat(padded_log_probs, dim=0)
-
+        completion_ids = interleave_generation_chunks(
+            completion_chunks, batch_size, pad_token_id
+        )
+        completion_log_probs = interleave_generation_chunks(
+            logprob_chunks, batch_size, 0.0
+        )
         completion_mask = (completion_ids != pad_token_id).float()
 
         repeated_prompt_ids = prompt_ids.repeat_interleave(num_generations, dim=0)
