@@ -163,7 +163,7 @@ SFT labels：
 - [x] `ThreeBodyConfig` 增加 `gradient_checkpointing` 等缺失字段。
 - [x] 按 phase 选择 FDM 图像 trainer / IDM/PAM 文本 trainer。
 - [x] phase-specific collate：FDM、IDM、PAM 字段不同。
-- [ ] 修正 phase reward 集合，并明确 KL reference。
+- [x] 修正 phase reward 集合，并明确 KL reference（IDM 使用 FDP+PAM，PAM 使用 frozen PAM prior；完整 FDM action-conditioned reward 仍待补）。
 - [x] 非 rank0 不再访问未定义 `final_dir`。
 - [ ] 每个 phase 结束保存/清理，支持中断恢复。
 - [x] 加 phase 选择/配置单元测试。
@@ -171,7 +171,7 @@ SFT labels：
 ### Stage 5：奖励与 PAM 语义
 
 - [x] 支持多 reward 加权，而不是只用 `reward_funcs[0]`。
-- [ ] KL reference 与 reward 分离，显式配置。
+- [x] KL reference 与 reward 分离，显式配置。
 - [x] `PAMRewardModule` 区分：
   - `score_true_prior(A_true | A_past)`：不包含生成动作。
   - `score_generated(A_generated | A_past)`：对生成动作打分。
@@ -214,6 +214,7 @@ python -m pytest tests/ -q
 - 已新增 fake-data builder roundtrip 测试和 three-body collate 测试；当前 `pytest tests/ -q` 为 18 passed，所有修改文件 `py_compile` 通过。
 - 已新增 `src/grpo/rollout_order.py`，修复 GRPO chunked generation 的 prompt/generation 顺序，并加单元测试。
 - 已将 IDP/FDP/PAM reward 的 clamp 统一为 `(-per_token_loss).clamp(min=-10.0)`，reward 模型 resize 改为 `len(tokenizer)`；IDM phase 奖励增加 frozen FDP。
+- 已新增 `src/grpo/ref_model.py`，将 KL reference 从 reward model 分离，三个入口与三体训练均显式加载 phase checkpoint。
 - 已提交并推送：`a784e98` (`main`)。本次提交包含：`scripts/build_trajectory_data.py`、`scripts/build_sft_data.py`、`scripts/sft_trajectory.py/.sh`、`src/data/trajectory_windows.py`、`src/grpo/*`、`src/grpo_idp/*`、`tests/*`、本文件。
 - 仍未完成：三体 reward 集合（IDM/PAM 相位）、FDM/IDM 多帧 reward 接口、KL reference 与 reward 分离、FDM 图像 token `<eoi>` 对齐、真实数据/权重 smoke。
 - 未访问外部数据；所有测试均为 fake/synthetic。

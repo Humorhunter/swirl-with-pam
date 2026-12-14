@@ -28,6 +28,7 @@ if str(SRC_ROOT) not in sys.path:
 from grpo.grpo_trainer import LiquidGRPOTrainer as ImageGRPOTrainer
 from grpo_idp.grpo_trainer import LiquidGRPOTrainer as TextGRPOTrainer
 from grpo_idp.reward_module import FDPRewardModule
+from grpo.ref_model import RefModelProvider
 from grpo.reward_module import IDPRewardModule
 from grpo.pam_module import PAMRewardModule
 
@@ -281,6 +282,13 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
     if config.gradient_checkpointing:
         model.gradient_checkpointing_enable()
 
+    ref_provider = RefModelProvider(
+        model_path=model_path,
+        tokenizer=tokenizer,
+        device=device,
+        torch_dtype=torch.bfloat16,
+    )
+
     # load reward models (the other two)
     reward_modules = []
     device = torch.device(f"cuda:{local_rank}")
@@ -359,7 +367,10 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
         weights += [1.0] * (len(reward_modules) - len(weights))
     weights = weights[: len(reward_modules)]
 
-    trainer_kwargs = {"reward_weights": weights}
+    trainer_kwargs = {
+        "reward_weights": weights,
+        "ref_model_provider": ref_provider,
+    }
     if phase == "fdm":
         trainer_kwargs["gen_len"] = config.gen_len
 

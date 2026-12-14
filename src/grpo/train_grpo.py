@@ -13,6 +13,7 @@ if str(SRC_ROOT) not in sys.path:
     sys.path.append(str(SRC_ROOT))
 
 from grpo_trainer import LiquidGRPOTrainer
+from ref_model import RefModelProvider
 from reward_module import IDPRewardModule
 
 _original_torch_save = torch.save
@@ -134,6 +135,12 @@ def main():
         device=device,
         torch_dtype=torch.bfloat16
     )
+    ref_provider = RefModelProvider(
+        model_path=model_config.model_name_or_path,
+        tokenizer=tokenizer,
+        device=device,
+        torch_dtype=torch.bfloat16,
+    )
 
     model = AutoModelForCausalLM.from_pretrained(
         model_config.model_name_or_path,
@@ -154,6 +161,7 @@ def main():
         eval_dataset=eval_dataset,
         processing_class=tokenizer,
         reward_funcs=[reward_module],
+        ref_model_provider=ref_provider,
         data_collator=collate_fn,
         gen_len=config.gen_len,
     )
