@@ -141,10 +141,14 @@ def collate_fn(examples: List[dict], tokenizer, phase: str) -> dict:
     prompt_key = PHASE_PROMPT_KEYS[phase]
     batch = {"input_ids": [], "attention_mask": [], "action_input_ids": []}
     needs_images = phase in ("idm", "pam")
+    needs_frame_sequence = phase == "idm"
     needs_reward_prompt = phase == "pam"
     if needs_images:
         batch["source_image_ids"] = []
         batch["target_image_ids"] = []
+    if needs_frame_sequence:
+        batch["frame_image_ids"] = []
+        batch["num_future_frames"] = []
     if needs_reward_prompt:
         batch["reward_prompt_ids"] = []
         batch["reward_prompt_mask"] = []
@@ -185,6 +189,16 @@ def collate_fn(examples: List[dict], tokenizer, phase: str) -> dict:
             batch["target_image_ids"].append(
                 torch.tensor(ex["target_image_ids"], dtype=torch.long)
             )
+        if needs_frame_sequence:
+            frame_ids = ex.get("frame_image_ids")
+            batch["frame_image_ids"].append(
+                torch.tensor(frame_ids, dtype=torch.long)
+                if frame_ids is not None
+                else torch.tensor([], dtype=torch.long)
+            )
+            batch["num_future_frames"].append(
+                int(ex.get("num_future_frames", 1))
+            )
 
     # left-pad to equal prompt length
     max_len = max(x.size(0) for x in batch["input_ids"])
@@ -206,6 +220,9 @@ def collate_fn(examples: List[dict], tokenizer, phase: str) -> dict:
     if needs_images:
         result["source_image_ids"] = batch["source_image_ids"]
         result["target_image_ids"] = batch["target_image_ids"]
+    if needs_frame_sequence:
+        result["frame_image_ids"] = batch["frame_image_ids"]
+        result["num_future_frames"] = batch["num_future_frames"]
 
     if needs_reward_prompt:
         reward_max_len = max(x.size(0) for x in batch["reward_prompt_ids"])

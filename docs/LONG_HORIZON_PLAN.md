@@ -176,7 +176,7 @@ SFT labels：
   - `score_true_prior(A_true | A_past)`：不包含生成动作。
   - `score_generated(A_generated | A_past)`：对生成动作打分。
 - [x] 修 `-per_token_loss.clamp(min=-10)` 的 no-op。
-- [ ] FDP reward 支持逐帧/逐动作序列，而不是只取首尾。
+- [x] FDP reward 支持逐帧/逐动作序列，而不是只取首尾。
 - [ ] 加 reward 形状与单调性测试。
 
 ### Stage 6：评测与论文实验
@@ -216,6 +216,8 @@ python -m pytest tests/ -q
 - 已将 IDP/FDP/PAM reward 的 clamp 统一为 `(-per_token_loss).clamp(min=-10.0)`，reward 模型 resize 改为 `len(tokenizer)`；IDM phase 奖励增加 frozen FDP。
 - 已新增 `src/grpo/ref_model.py`，将 KL reference 从 reward model 分离，三个入口与三体训练均显式加载 phase checkpoint。
 - PAM 样本新增 `reward_prompt_ids`（观测帧 IDM prompt），PAM phase 使用冻结 IDP reward；collate 与 text trainer 支持独立 reward prompt。
+- FDP reward 增加多步模式：按生成 action plan 切分并匹配观测帧对，无法切分时回退单步；IDM collate 传入 `frame_image_ids` 与 `num_future_frames`。
+- 当前 `pytest tests/ -q` 为 21 passed；新增 FDP frame-pair/action-segment 单元测试。
 - 已提交并推送：`a784e98` (`main`)。本次提交包含：`scripts/build_trajectory_data.py`、`scripts/build_sft_data.py`、`scripts/sft_trajectory.py/.sh`、`src/data/trajectory_windows.py`、`src/grpo/*`、`src/grpo_idp/*`、`tests/*`、本文件。
 - 仍未完成：三体 reward 集合（IDM/PAM 相位）、FDM/IDM 多帧 reward 接口、KL reference 与 reward 分离、FDM 图像 token `<eoi>` 对齐、真实数据/权重 smoke。
 - 未访问外部数据；所有测试均为 fake/synthetic。

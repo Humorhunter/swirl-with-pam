@@ -4,7 +4,7 @@ from transformers import AutoModelForCausalLM
 import transformers.modeling_utils
 import gc
 import contextlib
-from typing import List
+from typing import List, Optional
 import random
 
 class FDPRewardModule:
@@ -102,21 +102,61 @@ class FDPRewardModule:
 
         return torch.cat(all_log_probs, dim=0)
 
+    def _action_segments(self, action: torch.Tensor, n: int):
+        """Split a generated action plan into per-transition segments.
+
+        This is best-effort because the policy generates text, not an explicit
+        action boundary.  The trajectory builder joins actions with two
+        spaces, so decoded segments can usually be recovered.  If not, fall
+        back to the single-step sequence instead of silently misaligning.
+        """
+        if n <= 1:
+            return [action]
+        text = self.tokenizer.decode(action.tolist(), skip_special_tokens=True)
+        parts = [part.strip() for part in text.split("  ") if part.strip()]
+        if len(parts) != n:
+            return [action]
+        segments = []
+        for part in parts:
+            ids = self.tokenizer.encode(part, add_special_tokens=False)
+            if not ids:
+                return [action]
+            segments.append(torch.tensor(ids, dtype=torch.long))
+        return segments
+
+    @staticmethod
+    def _frame_pairs(frames: torch.Tensor, n_future: int):
+        if n_future < 1 or frames.shape[0] < n_future + 1:
+            return []
+        start = frames.shape[0] - n_future - 1
+        return [
+            (frames[start + j], frames[start + j + 1])
+            for j in range(n_future)
+        ]
+
     def __call__(
         self,
         source_image_ids: List[torch.Tensor],
         target_image_ids: List[torch.Tensor],
         completions: List[torch.Tensor],
+        frame_image_ids: Optional[List[torch.Tensor]] = None,
+        num_future_frames: Optional[List[int]] = None,
         **kwargs
     ) -> torch.Tensor:
         """
         Calculate Reward (Forward Dynamics Prediction).
-        Inputs: Source + Action (Completion) -> Predict Target
+
+        Single-step: Source + Action -> Target image.
+
+        Multi-step: if ``frame_image_ids`` is supplied, score each future
+        transition with its own generated action segment.  This prevents a
+        plan of N actions from being scored only against the first target.
         """
         self.to_device()
 
         batch_input_ids = []
         batch_labels = []
+        sample_indices = []
 
         boi = torch.tensor([self.boi_id], device=self.target_device)
         eoi = torch.tensor([self.eoi_id], device=self.target_device)
@@ -129,20 +169,36 @@ class FDPRewardModule:
             action = completions[i].to(self.target_device)
 
             if pad_id is not None:
-                is_not_pad = (action != pad_id)
-                action = action[is_not_pad]
+                action = action[action != pad_id]
 
-            instr = random.choice(self.fdp_instr_tensors).to(self.target_device)
+            n_future = 1
+            if num_future_frames is not None:
+                n_future = int(num_future_frames[i])
+            segments = self._action_segments(action, n_future)
 
-            prefix = torch.cat([boi, src, eoi, newline, instr, action, boi])
+            pairs = []
+            if frame_image_ids is not None:
+                frames = frame_image_ids[i].to(self.target_device)
+                pairs = self._frame_pairs(frames, n_future)
 
-            full_seq = torch.cat([prefix, tgt, eoi])
+            if len(pairs) != len(segments):
+                pairs = [(src, tgt)]
+                segments = [action]
 
-            labels = torch.full_like(full_seq, -100)
-            labels[len(prefix):] = torch.cat([tgt, eoi])
+            for (pair_src, pair_tgt), segment in zip(pairs, segments):
+                instr = random.choice(self.fdp_instr_tensors).to(self.target_device)
+                prefix = torch.cat([boi, pair_src, eoi, newline, instr, segment, boi])
+                full_seq = torch.cat([prefix, pair_tgt, eoi])
 
-            batch_input_ids.append(full_seq)
-            batch_labels.append(labels)
+                labels = torch.full_like(full_seq, -100)
+                labels[len(prefix):] = torch.cat([pair_tgt, eoi])
+
+                batch_input_ids.append(full_seq)
+                batch_labels.append(labels)
+                sample_indices.append(i)
+
+        if not batch_input_ids:
+            return torch.zeros(len(completions), device=self.target_device)
 
         max_len = max(x.size(0) for x in batch_input_ids)
         padded_inputs = torch.full((len(batch_input_ids), max_len), self.tokenizer.pad_token_id, device=self.target_device)
@@ -169,13 +225,14 @@ class FDPRewardModule:
             token_losses = token_losses.view(shift_labels.shape)
 
             seq_loss = token_losses.sum(dim=1)
-
             valid_token_count = (shift_labels != -100).sum(dim=1).float()
-
             valid_token_count = torch.clamp(valid_token_count, min=1.0)
-
             per_token_loss = seq_loss / valid_token_count
+            step_rewards = (-per_token_loss).clamp(min=-10.0)
 
-            rewards = (-per_token_loss).clamp(min=-10.0)
-
-        return rewards
+        rewards = torch.zeros(len(completions), device=self.target_device)
+        counts = torch.zeros(len(completions), device=self.target_device)
+        for sample_idx, reward in zip(sample_indices, step_rewards):
+            rewards[sample_idx] += reward
+            counts[sample_idx] += 1
+        return rewards / counts.clamp(min=1.0)

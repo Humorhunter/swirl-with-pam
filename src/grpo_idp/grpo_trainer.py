@@ -83,6 +83,8 @@ class LiquidGRPOTrainer(GRPOTrainer):
 
         source_images = inputs["source_image_ids"]
         target_images = inputs["target_image_ids"]
+        frame_images = inputs.get("frame_image_ids")
+        future_frame_counts = inputs.get("num_future_frames")
 
         batch_size = prompt_ids.shape[0]
         num_generations = self.num_generations
@@ -175,10 +177,16 @@ class LiquidGRPOTrainer(GRPOTrainer):
 
         repeated_source = []
         repeated_target = []
-        for src, tgt in zip(source_images, target_images):
+        repeated_frames = []
+        repeated_frame_counts = []
+        for i, (src, tgt) in enumerate(zip(source_images, target_images)):
             for _ in range(num_generations):
                 repeated_source.append(src)
                 repeated_target.append(tgt)
+                if frame_images is not None:
+                    repeated_frames.append(frame_images[i])
+                if future_frame_counts is not None:
+                    repeated_frame_counts.append(future_frame_counts[i])
 
 
         self.ref_model_provider.to_device()
@@ -196,6 +204,16 @@ class LiquidGRPOTrainer(GRPOTrainer):
 
             src_chunk = repeated_source[i : i + chunk_size]
             tgt_chunk = repeated_target[i : i + chunk_size]
+            frame_chunk = (
+                repeated_frames[i : i + chunk_size]
+                if frame_images is not None
+                else None
+            )
+            frame_count_chunk = (
+                repeated_frame_counts[i : i + chunk_size]
+                if future_frame_counts is not None
+                else None
+            )
 
             chunk_full_ids = torch.cat([p_chunk, c_chunk], dim=1)
             chunk_c_mask = completion_mask[i : i + chunk_size]
@@ -221,6 +239,8 @@ class LiquidGRPOTrainer(GRPOTrainer):
                     source_image_ids=src_chunk,
                     target_image_ids=tgt_chunk,
                     completions=c_chunk,
+                    frame_image_ids=frame_chunk,
+                    num_future_frames=frame_count_chunk,
                 )
                 reward_parts.append(weight * r_i)
                 reward_fn.to_cpu()

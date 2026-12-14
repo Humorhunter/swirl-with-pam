@@ -35,6 +35,8 @@ def test_idm_collate_requires_and_returns_image_pairs():
             "future_action_ids": [9, 10],
             "source_image_ids": [100, 101],
             "target_image_ids": [102, 103],
+            "frame_image_ids": [[100, 101], [102, 103], [104, 105]],
+            "num_future_frames": 2,
         }
     ]
 
@@ -42,6 +44,8 @@ def test_idm_collate_requires_and_returns_image_pairs():
 
     assert batch["source_image_ids"][0].tolist() == [100, 101]
     assert batch["target_image_ids"][0].tolist() == [102, 103]
+    assert batch["frame_image_ids"][0].tolist() == [[100, 101], [102, 103], [104, 105]]
+    assert batch["num_future_frames"] == [2]
 
 
 def test_pam_collate_uses_pam_prompt_and_legacy_action_field_is_not_required():

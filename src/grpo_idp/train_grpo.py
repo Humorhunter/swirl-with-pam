@@ -87,7 +87,9 @@ def main():
             "input_ids": [],
             "attention_mask": [],
             "source_image_ids": [],
-            "target_image_ids": []
+            "target_image_ids": [],
+            "frame_image_ids": [],
+            "num_future_frames": [],
         }
 
         for ex in examples:
@@ -100,6 +102,15 @@ def main():
             batch["attention_mask"].append(torch.ones(len(prompt), dtype=torch.long))
             batch["source_image_ids"].append(src)
             batch["target_image_ids"].append(tgt)
+            frame_ids = ex.get("frame_image_ids")
+            batch["frame_image_ids"].append(
+                torch.tensor(frame_ids, dtype=torch.long)
+                if frame_ids is not None
+                else torch.tensor([], dtype=torch.long)
+            )
+            batch["num_future_frames"].append(
+                int(ex.get("num_future_frames", 1))
+            )
 
         max_len = max(x.size(0) for x in batch["input_ids"])
         padded_ids, padded_mask = [], []
@@ -116,8 +127,10 @@ def main():
         return {
             "input_ids": torch.stack(padded_ids),
             "attention_mask": torch.stack(padded_mask),
-            "source_image_ids": batch["source_image_ids"],                       
-            "target_image_ids": batch["target_image_ids"]                        
+            "source_image_ids": batch["source_image_ids"],
+            "target_image_ids": batch["target_image_ids"],
+            "frame_image_ids": batch["frame_image_ids"],
+            "num_future_frames": batch["num_future_frames"],
         }
 
     local_rank = int(os.environ.get("LOCAL_RANK", 0))
