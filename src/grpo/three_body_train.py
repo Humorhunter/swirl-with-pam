@@ -141,9 +141,13 @@ def collate_fn(examples: List[dict], tokenizer, phase: str) -> dict:
     prompt_key = PHASE_PROMPT_KEYS[phase]
     batch = {"input_ids": [], "attention_mask": [], "action_input_ids": []}
     needs_images = phase in ("idm", "pam")
+    needs_reward_prompt = phase == "pam"
     if needs_images:
         batch["source_image_ids"] = []
         batch["target_image_ids"] = []
+    if needs_reward_prompt:
+        batch["reward_prompt_ids"] = []
+        batch["reward_prompt_mask"] = []
 
     for ex in examples:
         if prompt_key not in ex:
@@ -157,6 +161,18 @@ def collate_fn(examples: List[dict], tokenizer, phase: str) -> dict:
         batch["input_ids"].append(prompt)
         batch["attention_mask"].append(torch.ones(len(prompt), dtype=torch.long))
         batch["action_input_ids"].append(action)
+
+        if needs_reward_prompt:
+            if "reward_prompt_ids" not in ex:
+                raise KeyError(
+                    "PAM sample lacks reward_prompt_ids; rebuild trajectory data "
+                    "so the IDM reward has an image prompt"
+                )
+            reward_prompt = torch.tensor(ex["reward_prompt_ids"], dtype=torch.long)
+            batch["reward_prompt_ids"].append(reward_prompt)
+            batch["reward_prompt_mask"].append(
+                torch.ones(len(reward_prompt), dtype=torch.long)
+            )
 
         if needs_images:
             if "source_image_ids" not in ex or "target_image_ids" not in ex:
@@ -190,6 +206,29 @@ def collate_fn(examples: List[dict], tokenizer, phase: str) -> dict:
     if needs_images:
         result["source_image_ids"] = batch["source_image_ids"]
         result["target_image_ids"] = batch["target_image_ids"]
+
+    if needs_reward_prompt:
+        reward_max_len = max(x.size(0) for x in batch["reward_prompt_ids"])
+        reward_ids, reward_mask = [], []
+        for ids, mask in zip(
+            batch["reward_prompt_ids"], batch["reward_prompt_mask"]
+        ):
+            pad_len = reward_max_len - ids.size(0)
+            if pad_len > 0:
+                reward_ids.append(
+                    torch.nn.functional.pad(
+                        ids, (pad_len, 0), value=tokenizer.pad_token_id
+                    )
+                )
+                reward_mask.append(
+                    torch.nn.functional.pad(mask, (pad_len, 0), value=0)
+                )
+            else:
+                reward_ids.append(ids)
+                reward_mask.append(mask)
+        result["reward_prompt_ids"] = torch.stack(reward_ids)
+        result["reward_prompt_mask"] = torch.stack(reward_mask)
+
     return result
 
 
@@ -282,6 +321,8 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
     if config.gradient_checkpointing:
         model.gradient_checkpointing_enable()
 
+    device = torch.device(f"cuda:{local_rank}")
+
     ref_provider = RefModelProvider(
         model_path=model_path,
         tokenizer=tokenizer,
@@ -291,12 +332,11 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
 
     # load reward models (the other two)
     reward_modules = []
-    device = torch.device(f"cuda:{local_rank}")
 
-    # Reward routing.  FDM uses the frozen IDM + PAM; IDM uses PAM; PAM
-    # currently uses its own frozen prior because FDM has no action-scoring
-    # interface yet.  This is explicitly recorded in the plan as remaining
-    # work, rather than silently claiming a FDM reward that does not exist.
+    # Reward routing.  FDM uses frozen IDM + PAM.  IDM uses frozen FDP + PAM.
+    # PAM uses frozen IDP with a separate observed-image prompt, because FDM
+    # still lacks an action-conditioned image-scoring interface; the frozen
+    # PAM prior is only a fallback when no IDM checkpoint is configured.
     if phase == "fdm":
         reward_modules = [
             IDPRewardModule(
@@ -313,7 +353,7 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
                 torch_dtype=torch.bfloat16,
             ),
         ]
-    else:
+    elif phase == "idm":
         reward_modules = [
             PAMRewardModule(
                 model_path=config.pam_checkpoint,
@@ -322,7 +362,7 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
                 torch_dtype=torch.bfloat16,
             )
         ]
-        if phase == "idm" and config.fdm_checkpoint:
+        if config.fdm_checkpoint:
             reward_modules.insert(
                 0,
                 FDPRewardModule(
@@ -332,6 +372,26 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
                     torch_dtype=torch.bfloat16,
                 ),
             )
+    elif phase == "pam":
+        if config.idm_checkpoint:
+            reward_modules = [
+                IDPRewardModule(
+                    model_path=config.idm_checkpoint,
+                    tokenizer=tokenizer,
+                    device=device,
+                    torch_dtype=torch.bfloat16,
+                    frame_token_length=1024,
+                )
+            ]
+        else:
+            reward_modules = [
+                PAMRewardModule(
+                    model_path=config.pam_checkpoint,
+                    tokenizer=tokenizer,
+                    device=device,
+                    torch_dtype=torch.bfloat16,
+                )
+            ]
 
     # data collator
     data_collator = lambda examples: collate_fn(examples, tokenizer, phase)

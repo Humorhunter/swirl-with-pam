@@ -78,6 +78,8 @@ class LiquidGRPOTrainer(GRPOTrainer):
         device = self.accelerator.device
         prompt_ids = inputs["input_ids"].to(device)
         prompt_mask = inputs["attention_mask"].to(device)
+        reward_prompt_ids = inputs.get("reward_prompt_ids")
+        reward_prompt_mask = inputs.get("reward_prompt_mask")
 
         source_images = inputs["source_image_ids"]
         target_images = inputs["target_image_ids"]
@@ -156,6 +158,20 @@ class LiquidGRPOTrainer(GRPOTrainer):
 
         repeated_prompt_ids = prompt_ids.repeat_interleave(num_generations, dim=0)
         repeated_prompt_mask = prompt_mask.repeat_interleave(num_generations, dim=0)
+        if reward_prompt_ids is not None:
+            reward_prompt_ids = reward_prompt_ids.to(device)
+            repeated_reward_prompt_ids = reward_prompt_ids.repeat_interleave(
+                num_generations, dim=0
+            )
+        else:
+            repeated_reward_prompt_ids = repeated_prompt_ids
+        if reward_prompt_mask is not None:
+            reward_prompt_mask = reward_prompt_mask.to(device)
+            repeated_reward_prompt_mask = reward_prompt_mask.repeat_interleave(
+                num_generations, dim=0
+            )
+        else:
+            repeated_reward_prompt_mask = repeated_prompt_mask
 
         repeated_source = []
         repeated_target = []
@@ -174,6 +190,8 @@ class LiquidGRPOTrainer(GRPOTrainer):
         for i in range(0, total_items, chunk_size):
             p_chunk = repeated_prompt_ids[i : i + chunk_size]
             pm_chunk = repeated_prompt_mask[i : i + chunk_size]
+            rp_chunk = repeated_reward_prompt_ids[i : i + chunk_size]
+            rpm_chunk = repeated_reward_prompt_mask[i : i + chunk_size]
             c_chunk = completion_ids[i : i + chunk_size]
 
             src_chunk = repeated_source[i : i + chunk_size]
@@ -198,6 +216,8 @@ class LiquidGRPOTrainer(GRPOTrainer):
                     continue
                 reward_fn.to_device()
                 r_i = reward_fn(
+                    prompts=[row for row in rp_chunk],
+                    prompt_masks=[row for row in rpm_chunk],
                     source_image_ids=src_chunk,
                     target_image_ids=tgt_chunk,
                     completions=c_chunk,

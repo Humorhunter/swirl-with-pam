@@ -84,6 +84,7 @@ def test_task_samples_use_aligned_future_frames_and_actions():
     # IDM target is A_3, A_4; both bridge observed adjacent frames.
     assert idm["future_action_ids"] == pam["future_action_ids"]
     assert idm["frame_image_ids"] == [[1000 + i, 2000 + i] for i in range(6)]
+    assert pam["reward_prompt_ids"] == idm["idp_prompt_ids"]
 
 
 def test_save_task_roundtrip_nested_image_lists(tmp_path):

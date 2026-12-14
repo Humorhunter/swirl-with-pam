@@ -277,6 +277,11 @@ def build_task_samples(
 
     pam = dict(common)
     pam["pam_prompt_ids"] = pam_prompt.tolist()
+    if idm_prompt is not None:
+        # PAM actions are scored by the frozen inverse-dynamics reward, which
+        # needs the observed frame sequence as its prompt.  Keep it separate
+        # from the action-history prompt used by the PAM policy itself.
+        pam["reward_prompt_ids"] = idm_prompt.tolist()
 
     return {"trajectory_fdm": fdm, "trajectory_idm": idm, "trajectory_pam": pam}
 

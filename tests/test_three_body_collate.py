@@ -48,6 +48,7 @@ def test_pam_collate_uses_pam_prompt_and_legacy_action_field_is_not_required():
     examples = [
         {
             "pam_prompt_ids": [1],
+            "reward_prompt_ids": [1, 2, 3],
             "future_action_ids": [9, 10],
             "source_image_ids": [100],
             "target_image_ids": [101],
@@ -58,3 +59,4 @@ def test_pam_collate_uses_pam_prompt_and_legacy_action_field_is_not_required():
 
     assert batch["input_ids"].tolist() == [[1]]
     assert batch["action_input_ids"][0].tolist() == [9, 10]
+    assert batch["reward_prompt_ids"].tolist() == [[1, 2, 3]]
