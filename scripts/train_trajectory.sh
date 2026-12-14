@@ -8,7 +8,7 @@
 #   - CONTEXT_LEN: 上下文帧数（窗口里的历史观测数）
 #   - GEN_LEN:     未来帧数（FDM 生成多少帧 = GEN_LEN × 1024 token）
 #   - 二者必须与 build_trajectory_data.py 构建数据时的参数一致！
-#   - 约束: CONTEXT_LEN + GEN_LEN <= 8（每个 run 只有 8 条 transition）
+#   - 不再假设每个 run 只有 8 条 transition；窗口数由数据实际长度决定。
 #   - PAM: 需用 three_body_train.py（原脚本无 PAM 支持）
 #
 # 注意: 新环境 GLIBC 2.35 + flash_attn 2.7.4.post1 已正常。
@@ -43,17 +43,9 @@ GEN_LEN="${GEN_LEN:-2}"           # 未来生成帧数（支持任意 N，需 CO
 NUM_GENERATIONS="${NUM_GENERATIONS:-4}"
 GRAD_ACCUM="${GRAD_ACCUM:-4}"
 
-# 校验
-if (( CONTEXT_LEN + GEN_LEN > 8 )); then
-    echo "错误: CONTEXT_LEN(${CONTEXT_LEN}) + GEN_LEN(${GEN_LEN}) = $((CONTEXT_LEN + GEN_LEN)) > 8"
-    echo "每个 run 只有 8 条 transition，请减小参数。"
-    exit 1
-fi
-
-WINDOWS_PER_RUN=$((8 - CONTEXT_LEN - GEN_LEN + 1))
 echo "=============================================="
 echo "训练配置: CONTEXT_LEN=${CONTEXT_LEN}, GEN_LEN=${GEN_LEN}"
-echo "每 run 窗口数: ${WINDOWS_PER_RUN}"
+echo "窗口数由 build_trajectory_data.py 的输出决定。"
 echo "=============================================="
 
 mkdir -p logs
