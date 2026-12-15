@@ -165,7 +165,7 @@ SFT labels：
 - [x] phase-specific collate：FDM、IDM、PAM 字段不同。
 - [x] 修正 phase reward 集合，并明确 KL reference（FDM=IDP+PAM，IDM=FDP+PAM，PAM=IDP；完整 FDM action-conditioned reward 仍待补）。
 - [x] 非 rank0 不再访问未定义 `final_dir`。
-- [ ] 每个 phase 结束保存/清理，支持中断恢复。
+- [x] 每个 phase 结束保存/清理，支持中断恢复。
 - [x] 加 phase 选择/配置单元测试。
 
 ### Stage 5：奖励与 PAM 语义
@@ -219,6 +219,8 @@ python -m pytest tests/ -q
 - FDP reward 增加多步模式：按生成 action plan 切分并匹配观测帧对，无法切分时回退单步；IDM collate 传入 `frame_image_ids` 与 `num_future_frames`。
 - 当前 `pytest tests/ -q` 为 21 passed；新增 FDP frame-pair/action-segment 单元测试。
 - `train_trajectory.sh` 移除旧的 “每个 run 只有 8 条 transition” 硬限制，窗口数交给数据构建器决定；`bash -n` 通过。
+- 三体训练增加 `resume_from_checkpoint`（按 phase output dir 恢复），phase 结束释放 trainer/model/reward 并清 CUDA cache。
+- 修复 `tokenize_grpo_dataset.py` trajectory 分支重复调用 `process_dataset` 的问题。
 - 已提交并推送：`a784e98` (`main`)。本次提交包含：`scripts/build_trajectory_data.py`、`scripts/build_sft_data.py`、`scripts/sft_trajectory.py/.sh`、`src/data/trajectory_windows.py`、`src/grpo/*`、`src/grpo_idp/*`、`tests/*`、本文件。
 - 仍未完成：三体 reward 集合（IDM/PAM 相位）、FDM/IDM 多帧 reward 接口、KL reference 与 reward 分离、FDM 图像 token `<eoi>` 对齐、真实数据/权重 smoke。
 - 未访问外部数据；所有测试均为 fake/synthetic。

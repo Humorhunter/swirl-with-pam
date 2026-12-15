@@ -11,6 +11,7 @@ ThreeBody 三体互推训练调度器。
 模型权重在 Phase 间传递（上次训练的模型成为下一次的奖励模型）。
 """
 
+import gc
 import os
 import sys
 from pathlib import Path
@@ -61,6 +62,10 @@ class ThreeBodyConfig:
     our_top_p: float = field(default=0.9)
     our_top_k: Optional[int] = field(default=None)
     reward_weights: List[float] = field(default_factory=lambda: [1.0, 1.0])
+    resume_from_checkpoint: bool = field(
+        default=False,
+        metadata={"help": "Resume each phase from the latest checkpoint in its output directory"},
+    )
 
     # 路径
     fdm_checkpoint: Optional[str] = field(default=None)
@@ -464,7 +469,7 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
     if global_rank == 0:
         tracker.log(f"Starting {phase.upper()} training for {config.steps_per_phase} steps")
 
-    trainer.train()
+    trainer.train(resume_from_checkpoint=config.resume_from_checkpoint)
 
     # Save on every rank: HF/Accelerate handles the main-process write and
     # waits for all ranks.  Returning a path on every rank avoids the old
@@ -474,6 +479,10 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
     if global_rank == 0:
         tokenizer.save_pretrained(str(final_dir))
         tracker.log(f"Saved {phase.upper()} checkpoint to {final_dir}")
+
+    del trainer, model, ref_provider, reward_modules
+    gc.collect()
+    torch.cuda.empty_cache()
 
     # update checkpoint path for next iteration
     return str(final_dir)

@@ -648,6 +648,7 @@ def main():
             trajectory=True,
             debug_sample_size=args.debug_sample_size,
         )
+        return
     elif args.window_size > 1 and args.dataset in ["ucf", "kinetics", "mit"]:
         # 序列模式：使用滑窗加载
         from data.dataset_video import SequenceVideoEditingDataset
