@@ -226,13 +226,26 @@ python -m pytest tests/ -q
 - 新增 `scripts/evaluate_trajectory.py` 与 `src/evaluation/trajectory/metrics.py`，输出 id/ood 的 token accuracy、exact match、image token accuracy/MSE 到 JSON；当前 `pytest tests/ -q` 为 33 passed。
 - 清理剩余硬编码 vocab resize（`src/train/sft.py`）与陈旧 8-transition 注释。
 - `train_trajectory.sh` 支持 `SEED` 并写入 run/output 名；新增 `scripts/aggregate_eval.py`，把 eval JSON 汇总为 CSV。
+- 当前代码级测试：`pytest tests/ -q` 为 35 passed；所有修改文件 `py_compile` 通过；工作区干净。
+- 剩余仅为需要真实模型/数据/权重的实验执行，见第 7 节。
 - 已提交并推送：`a784e98` (`main`)。本次提交包含：`scripts/build_trajectory_data.py`、`scripts/build_sft_data.py`、`scripts/sft_trajectory.py/.sh`、`src/data/trajectory_windows.py`、`src/grpo/*`、`src/grpo_idp/*`、`tests/*`、本文件。
 - 仍未完成：三体 reward 集合（IDM/PAM 相位）、FDM/IDM 多帧 reward 接口、KL reference 与 reward 分离、FDM 图像 token `<eoi>` 对齐、真实数据/权重 smoke。
 - 未访问外部数据；所有测试均为 fake/synthetic。
 
-## 7. 恢复上下文时的检查清单
+## 7. 当前阻塞（需要外部资源）
 
-1. 读本文件第 1、2、4、6 节。
+以下事项属于实验执行，不是代码修复；当前仓库没有模型权重、VQ tokenizer、训练数据或真实 checkpoint，无法生成可信结果：
+
+- Stage 6 的闭环 consistency、reward/KL 指标需要真实模型与数据。
+- 消融实验（FDM only、IDM only、双体、三体、无 PAM、不同 C/N）。
+- 多 seed 均值/置信区间（脚本已参数化，但未运行）。
+- 超参搜索、失败案例记录、论文最终表格。
+
+在这些资源可用前，不应伪造或手工填写任何实验结果。
+
+## 8. 恢复上下文时的检查清单
+
+1. 读本文件第 1、2、4、6 节；若只关心状态，先看第 6、7 节。
 2. `git status --short`，确认是否有未提交改动。
 3. 读当前阶段相关文件，不要重新从零审计。
 4. 先跑 `python -m py_compile` 与 `pytest`。
