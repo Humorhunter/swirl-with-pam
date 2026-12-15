@@ -471,7 +471,9 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
     if global_rank == 0:
         tracker.log(f"Starting {phase.upper()} training for {config.steps_per_phase} steps")
 
-    trainer.train(resume_from_checkpoint=config.resume_from_checkpoint)
+    trainer.train(
+        resume_from_checkpoint=config.resume_from_checkpoint or None
+    )
 
     # Save on every rank: HF/Accelerate handles the main-process write and
     # waits for all ranks.  Returning a path on every rank avoids the old
