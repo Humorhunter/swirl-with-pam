@@ -224,6 +224,7 @@ python -m pytest tests/ -q
 - 修复 `tokenize_grpo_dataset.py` trajectory 分支重复调用 `process_dataset` 的问题。
 - 新增 PAM/FDP fake-model reward shape/finite/monotonicity 测试；新增 `src/data/split_guard.py`，训练入口拒绝 `id_test/ood_test` 路径。
 - 新增 `scripts/evaluate_trajectory.py` 与 `src/evaluation/trajectory/metrics.py`，输出 id/ood 的 token accuracy、exact match、image token accuracy/MSE 到 JSON；当前 `pytest tests/ -q` 为 33 passed。
+- 清理剩余硬编码 vocab resize（`src/train/sft.py`）与陈旧 8-transition 注释。
 - 已提交并推送：`a784e98` (`main`)。本次提交包含：`scripts/build_trajectory_data.py`、`scripts/build_sft_data.py`、`scripts/sft_trajectory.py/.sh`、`src/data/trajectory_windows.py`、`src/grpo/*`、`src/grpo_idp/*`、`tests/*`、本文件。
 - 仍未完成：三体 reward 集合（IDM/PAM 相位）、FDM/IDM 多帧 reward 接口、KL reference 与 reward 分离、FDM 图像 token `<eoi>` 对齐、真实数据/权重 smoke。
 - 未访问外部数据；所有测试均为 fake/synthetic。

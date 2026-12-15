@@ -39,7 +39,7 @@ MODEL_PATH="${MODEL_PATH:-$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft/final}
 # 可配置参数（改这里即可，无需改下面的命令）
 # ==============================================================================
 CONTEXT_LEN="${CONTEXT_LEN:-3}"   # 上下文帧数
-GEN_LEN="${GEN_LEN:-2}"           # 未来生成帧数（支持任意 N，需 CONTEXT_LEN+N <= 8）
+GEN_LEN="${GEN_LEN:-2}"           # 未来生成帧数（窗口长度由数据构建器决定）
 NUM_GENERATIONS="${NUM_GENERATIONS:-4}"
 GRAD_ACCUM="${GRAD_ACCUM:-4}"
 

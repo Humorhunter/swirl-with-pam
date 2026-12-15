@@ -5,7 +5,7 @@ ThreeBody 三体互推训练调度器。
 训练流程（每轮迭代）:
   Phase A: 训练 FDM  (model=FDM, reward=IDM+PAM)
   Phase B: 训练 IDM  (model=IDM, reward=FDM+PAM)
-  Phase C: 训练 PAM  (model=PAM, reward=FDM+IDM)
+  Phase C: 训练 PAM  (model=PAM, reward=IDP，使用独立的观测帧 prompt)
 
 每个 Phase 使用 GRPO 训练一个模型，另外两个作为冻结的奖励模型。
 模型权重在 Phase 间传递（上次训练的模型成为下一次的奖励模型）。
