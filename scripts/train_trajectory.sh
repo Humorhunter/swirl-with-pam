@@ -42,6 +42,7 @@ CONTEXT_LEN="${CONTEXT_LEN:-3}"   # 上下文帧数
 GEN_LEN="${GEN_LEN:-2}"           # 未来生成帧数（窗口长度由数据构建器决定）
 NUM_GENERATIONS="${NUM_GENERATIONS:-4}"
 GRAD_ACCUM="${GRAD_ACCUM:-4}"
+SEED="${SEED:-42}"
 
 echo "=============================================="
 echo "训练配置: CONTEXT_LEN=${CONTEXT_LEN}, GEN_LEN=${GEN_LEN}"
@@ -54,7 +55,7 @@ mkdir -p logs
 # 1. FDM 训练 — 给定 CONTEXT_LEN 帧历史+动作，预测 GEN_LEN 帧未来
 # ==============================================================================
 echo "===== [1/3] FDM 训练 (trajectory_fdm, gen_len=${GEN_LEN}) ====="
-RUN_NAME=Liquid_V1_7B-trajectory-fdm-ctx${CONTEXT_LEN}-gen${GEN_LEN}
+RUN_NAME=Liquid_V1_7B-trajectory-fdm-ctx${CONTEXT_LEN}-gen${GEN_LEN}-seed${SEED}
 python src/grpo/train_grpo.py \
     --model_name_or_path ${MODEL_PATH} \
     --dataset_paths \
@@ -62,6 +63,7 @@ python src/grpo/train_grpo.py \
     --eval_dataset_path ${DATASET_ROOT}/tokenized/trajectory_fdm/val/hf_dataset \
     --output_dir ${CKPT_ROOT}/${RUN_NAME} \
     --gen_len ${GEN_LEN} \
+    --seed ${SEED} \
     --learning_rate 1e-6 \
     --num_train_epochs 1 \
     --per_device_train_batch_size 1 \
@@ -83,13 +85,14 @@ python src/grpo/train_grpo.py \
 #    （IDM 是文本生成，gen_len 不参与，无需传）
 # ==============================================================================
 echo "===== [2/3] IDM 训练 (trajectory_idm) ====="
-RUN_NAME=Liquid_V1_7B-trajectory-idm-ctx${CONTEXT_LEN}-gen${GEN_LEN}
+RUN_NAME=Liquid_V1_7B-trajectory-idm-ctx${CONTEXT_LEN}-gen${GEN_LEN}-seed${SEED}
 python src/grpo_idp/train_grpo.py \
     --model_name_or_path ${MODEL_PATH} \
     --dataset_paths \
         ${DATASET_ROOT}/tokenized/trajectory_idm/train/hf_dataset \
     --eval_dataset_path ${DATASET_ROOT}/tokenized/trajectory_idm/val/hf_dataset \
     --output_dir ${CKPT_ROOT}/${RUN_NAME} \
+    --seed ${SEED} \
     --learning_rate 1e-6 \
     --num_train_epochs 1 \
     --per_device_train_batch_size 1 \
