@@ -101,3 +101,51 @@ def test_fdp_reward_shape_with_multistep_frame_pairs():
 
     assert rewards.shape == (1,)
     assert torch.isfinite(rewards).all()
+
+
+class BiasedModel(FakeModel):
+    def __call__(self, input_ids, attention_mask):
+        vocab = 32
+        logits = torch.zeros(
+            input_ids.shape[0], input_ids.shape[1], vocab, dtype=torch.float32
+        )
+        logits[..., 3] = 5.0
+        return SimpleNamespace(logits=logits)
+
+
+def test_pam_reward_prefers_more_likely_true_action():
+    module = make_pam()
+    module.model = BiasedModel()
+    common = dict(
+        prompts=[torch.tensor([5])],
+        completions=[torch.tensor([6])],
+    )
+
+    high = module(action_input_ids=[torch.tensor([3, 3])], **common)
+    low = module(action_input_ids=[torch.tensor([4, 4])], **common)
+
+    assert high.item() > low.item()
+
+
+def test_fdp_reward_prefers_more_likely_target_frame():
+    module = make_fdp()
+    module.model = BiasedModel()
+    frames = torch.tensor([[10, 11], [3, 3], [3, 3]])
+
+    high = module(
+        source_image_ids=[frames[0]],
+        target_image_ids=[frames[1]],
+        completions=[torch.tensor([14, 15])],
+        frame_image_ids=[frames],
+        num_future_frames=[2],
+    )
+    low_frames = torch.tensor([[10, 11], [4, 4], [4, 4]])
+    low = module(
+        source_image_ids=[low_frames[0]],
+        target_image_ids=[low_frames[1]],
+        completions=[torch.tensor([14, 15])],
+        frame_image_ids=[low_frames],
+        num_future_frames=[2],
+    )
+
+    assert high.item() > low.item()
