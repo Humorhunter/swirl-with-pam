@@ -182,7 +182,7 @@ SFT labels：
 
 ### Stage 6：评测与论文实验
 
-- [ ] 固定 id/ood 评测脚本，禁止训练时加载测试集。
+- [ ] 固定 id/ood 评测脚本；训练入口已用 `split_guard` 禁止加载测试集。
 - [ ] 指标：动作 token accuracy、图像重建/VQ 指标、闭环 consistency、reward、KL。
 - [ ] 消融：FDM only、IDM only、双体、三体、无 PAM、不同 C/N。
 - [ ] 多 seed，报告均值与置信区间。
@@ -222,7 +222,7 @@ python -m pytest tests/ -q
 - `train_trajectory.sh` 移除旧的 “每个 run 只有 8 条 transition” 硬限制，窗口数交给数据构建器决定；`bash -n` 通过。
 - 三体训练增加 `resume_from_checkpoint`（按 phase output dir 恢复），phase 结束释放 trainer/model/reward 并清 CUDA cache。
 - 修复 `tokenize_grpo_dataset.py` trajectory 分支重复调用 `process_dataset` 的问题。
-- 新增 PAM/FDP fake-model reward shape/finite/monotonicity 测试；当前 `pytest tests/ -q` 为 26 passed。
+- 新增 PAM/FDP fake-model reward shape/finite/monotonicity 测试；新增 `src/data/split_guard.py`，训练入口拒绝 `id_test/ood_test` 路径；当前 `pytest tests/ -q` 为 31 passed。
 - 已提交并推送：`a784e98` (`main`)。本次提交包含：`scripts/build_trajectory_data.py`、`scripts/build_sft_data.py`、`scripts/sft_trajectory.py/.sh`、`src/data/trajectory_windows.py`、`src/grpo/*`、`src/grpo_idp/*`、`tests/*`、本文件。
 - 仍未完成：三体 reward 集合（IDM/PAM 相位）、FDM/IDM 多帧 reward 接口、KL reference 与 reward 分离、FDM 图像 token `<eoi>` 对齐、真实数据/权重 smoke。
 - 未访问外部数据；所有测试均为 fake/synthetic。

@@ -14,6 +14,7 @@ if str(SRC_ROOT) not in sys.path:
 
 from grpo_trainer import LiquidGRPOTrainer
 from ref_model import RefModelProvider
+from data.split_guard import assert_not_test_split_path
 from reward_module import IDPRewardModule
 
 _original_torch_save = torch.save
@@ -50,6 +51,7 @@ def main():
 
     loaded_datasets = []
     for path in config.dataset_paths:
+        assert_not_test_split_path(path)
         try:
             d = load_from_disk(path)
             loaded_datasets.append(d)

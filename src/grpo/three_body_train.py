@@ -29,6 +29,7 @@ if str(SRC_ROOT) not in sys.path:
 from grpo.grpo_trainer import LiquidGRPOTrainer as ImageGRPOTrainer
 from grpo_idp.grpo_trainer import LiquidGRPOTrainer as TextGRPOTrainer
 from grpo_idp.reward_module import FDPRewardModule
+from data.split_guard import assert_not_test_split_path
 from grpo.ref_model import RefModelProvider
 from grpo.reward_module import IDPRewardModule
 from grpo.pam_module import PAMRewardModule
@@ -311,6 +312,7 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
 
     full_dataset = None
     for path in dataset_paths:
+        assert_not_test_split_path(path)
         try:
             d = load_from_disk(path)
             if full_dataset is None:
