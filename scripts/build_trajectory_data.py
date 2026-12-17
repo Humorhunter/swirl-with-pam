@@ -51,83 +51,14 @@ for p in (REPO_ROOT, REPO_ROOT / "src"):
     if str(p) not in sys.path:
         sys.path.append(str(p))
 
+from data.trajectory_prompts import (
+    build_fdm_prompt,
+    build_idm_prompt,
+    build_pam_prompt,
+    eoi_id_from_tokenizer,
+    flat_future_image_ids,
+)
 from data.trajectory_windows import Transition, TrajectoryWindow, build_windows
-from utils import tokenizer_image_token, LIQUID_IMAGE_TOKEN_INDEX
-
-# ------------------------------------------------------------------ #
-# Prompt construction
-# ------------------------------------------------------------------ #
-
-def _interleave_images(
-    tokenizer,
-    text_prompt: str,
-    vq_tokens_list: Sequence[torch.Tensor],
-) -> Optional[torch.Tensor]:
-    """Replace each ``<image>`` placeholder with its VQ tokens."""
-    text_ids = tokenizer_image_token(
-        text_prompt, tokenizer, LIQUID_IMAGE_TOKEN_INDEX, return_tensors="pt"
-    )
-    img_indices = torch.where(text_ids == LIQUID_IMAGE_TOKEN_INDEX)[0]
-    if len(img_indices) != len(vq_tokens_list):
-        return None
-
-    segments: List[torch.Tensor] = []
-    prev = 0
-    for i, idx in enumerate(img_indices):
-        segments.append(text_ids[prev:idx])
-        segments.append(vq_tokens_list[i].to(dtype=torch.long).reshape(-1))
-        prev = idx + 1
-    segments.append(text_ids[prev:])
-    return torch.cat(segments, dim=0)
-
-
-def build_fdm_prompt(
-    tokenizer,
-    past_vq: Sequence[torch.Tensor],
-    past_actions: Sequence[str],
-    future_actions: Sequence[str],
-) -> Optional[torch.Tensor]:
-    """FDM prompt with interleaved history and a future action plan.
-
-    ``past_vq`` contains C+1 observations; ``past_actions`` contains C
-    actions.  The final past observation is not followed by an action in
-    the history block.  The N future actions are given as an explicit
-    action plan before the generation marker.
-    """
-    if len(past_vq) != len(past_actions) + 1:
-        return None
-
-    lines: List[str] = []
-    for i, _ in enumerate(past_vq):
-        line = "<boi><image><eoi>"
-        if i < len(past_actions):
-            line += f"  Action: {past_actions[i]}"
-        lines.append(line)
-
-    if future_actions:
-        lines.append("Future action plan: " + "  ".join(future_actions))
-    lines.append("Predict the next observations:<boi>")
-
-    return _interleave_images(tokenizer, "\n".join(lines), past_vq)
-
-
-def build_idm_prompt(
-    tokenizer,
-    all_vq: Sequence[torch.Tensor],
-) -> Optional[torch.Tensor]:
-    """IDM prompt: all C+N+1 observed frames, then infer actions."""
-    prompt_text = "<boi><image><eoi>" * len(all_vq) + "\nInfer the actions:<eos>"
-    return _interleave_images(tokenizer, prompt_text, all_vq)
-
-
-def build_pam_prompt(tokenizer, past_actions: Sequence[str]) -> torch.Tensor:
-    """PAM prompt: action history only."""
-    past_str = "  ".join(past_actions)
-    prompt_text = f"Action history: {past_str}\nPredict the next actions:<eos>"
-    return torch.tensor(
-        tokenizer.encode(prompt_text, add_special_tokens=False), dtype=torch.long
-    )
-
 
 # ------------------------------------------------------------------ #
 # Loading
@@ -192,16 +123,6 @@ def _vq_loader(root: Path):
 # Sample conversion
 # ------------------------------------------------------------------ #
 
-def _flat_future_image_ids(
-    future_vq: Sequence[torch.Tensor], eoi_id: int
-) -> List[int]:
-    parts: List[int] = []
-    for frame in future_vq:
-        parts.extend(int(x) for x in frame.tolist())
-        parts.append(eoi_id)
-    return parts
-
-
 def _common_metadata(window: TrajectoryWindow) -> Dict[str, Any]:
     return {
         "transition_id": window.transition_id,
@@ -233,8 +154,8 @@ def build_task_samples(
             f"{window.transition_id}: expected {n} future frames, got {len(future_vq)}"
         )
 
-    eoi_id = tokenizer.encode("<eoi>", add_special_tokens=False)[-1]
-    future_image_ids = _flat_future_image_ids(future_vq, eoi_id)
+    eoi_id = eoi_id_from_tokenizer(tokenizer)
+    future_image_ids = flat_future_image_ids(future_vq, eoi_id)
 
     future_action_text = "  ".join(window.future_actions)
     past_action_text = "  ".join(window.past_actions)
@@ -242,12 +163,17 @@ def build_task_samples(
         future_action_text, add_special_tokens=False
     )
     past_action_ids = tokenizer.encode(past_action_text, add_special_tokens=False)
+    future_action_segments = [
+        tokenizer.encode(action, add_special_tokens=False)
+        for action in window.future_actions
+    ]
 
     common = _common_metadata(window)
     common.update(
         {
             "action_ids": list(future_action_ids),
             "future_action_ids": list(future_action_ids),
+            "future_action_segments": future_action_segments,
             "past_action_ids": list(past_action_ids),
             "raw_action": future_action_text,
             "frame_image_ids": [frame.tolist() for frame in all_vq],

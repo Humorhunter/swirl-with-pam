@@ -85,6 +85,9 @@ def test_task_samples_use_aligned_future_frames_and_actions():
     assert idm["future_action_ids"] == pam["future_action_ids"]
     assert idm["frame_image_ids"] == [[1000 + i, 2000 + i] for i in range(6)]
     assert pam["reward_prompt_ids"] == idm["idp_prompt_ids"]
+    assert len(fdm["future_action_segments"]) == 2
+    assert fdm["future_action_segments"][0] == FakeTokenizer().encode("a3")
+    assert fdm["future_action_segments"][1] == FakeTokenizer().encode("a4")
 
 
 def test_save_task_roundtrip_nested_image_lists(tmp_path):

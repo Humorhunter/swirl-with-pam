@@ -7,6 +7,8 @@ import contextlib
 from typing import List
 import random
 
+from data.trajectory_prompts import split_frame_tokens
+
 class IDPRewardModule:
     """
     Inverse Dynamics Prediction (IDP) Reward & Reference Module.
@@ -202,14 +204,23 @@ class IDPRewardModule:
                 # ---- 序列/多帧模式 ----
                 obs_context = self._extract_image_sequence(prompt)
 
-                # 如果 completion 包含多帧（>1 张图），每帧都加入上下文
-                frame_size = self.frame_token_length
-                if completion.shape[0] > frame_size:
-                    num_frames = completion.shape[0] // frame_size
-                    gen_blocks = []
-                    for f in range(num_frames):
-                        frame = completion[f * frame_size : (f+1) * frame_size]
-                        gen_blocks.append(torch.cat([boi, frame, eoi]))
+                # Completion may contain one or more generated frames.  An
+                # <eoi>-aware split keeps frame boundaries correct now that FDM
+                # generates the marker itself.
+                frames = split_frame_tokens(
+                    completion.tolist(), self.frame_token_length, self.eoi_id
+                )
+                if len(frames) > 1 or (
+                    len(frames) == 1 and frames[0] != completion.tolist()
+                ):
+                    gen_blocks = [
+                        torch.cat([
+                            boi,
+                            torch.tensor(frame, dtype=torch.long, device=self.target_device),
+                            eoi,
+                        ])
+                        for frame in frames
+                    ]
                     all_obs = torch.cat([obs_context] + gen_blocks, dim=0)
                     idp_seq = torch.cat([
                         bos,
@@ -218,7 +229,7 @@ class IDPRewardModule:
                         eos
                     ])
                 else:
-                    # 单帧生成（现有序列模式）
+                    # Single-step text or image completion.
                     idp_seq = torch.cat([
                         bos,
                         obs_context,

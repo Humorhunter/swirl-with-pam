@@ -5,6 +5,8 @@ from trl import GRPOTrainer
 from transformers import DataCollator, LogitsProcessor, LogitsProcessorList
 from torch.utils.data import DataLoader, RandomSampler
 
+from data.trajectory_prompts import eoi_id_from_tokenizer
+from grpo.logits import FrameEoiLogitsProcessor
 from grpo.rollout_order import interleave_generation_chunks
 class LiquidImageTokenLogitsProcessor(LogitsProcessor):
     """
@@ -48,10 +50,7 @@ class LiquidGRPOTrainer(GRPOTrainer):
         self.ref_model_provider = ref_model_provider or self.reward_funcs[0]
         self.image_token_length = 1024
         self.gen_len = gen_len
-
-        self.image_logits_processor = LogitsProcessorList([
-            LiquidImageTokenLogitsProcessor(start_idx=256000, token_count=8192)
-        ])
+        self.eoi_id = eoi_id_from_tokenizer(self.processing_class)
 
     def get_train_dataloader(self) -> DataLoader:
         """
@@ -107,7 +106,16 @@ class LiquidGRPOTrainer(GRPOTrainer):
         while generations_generated < num_generations:
             current_n = min(chunk_size, num_generations - generations_generated)
 
-            gen_len_tokens = self.image_token_length * self.gen_len
+            gen_len_tokens = (self.image_token_length + 1) * self.gen_len
+            image_logits_processor = LogitsProcessorList([
+                FrameEoiLogitsProcessor(
+                    prompt_length=prompt_ids.shape[1],
+                    eoi_id=self.eoi_id,
+                    start_idx=256000,
+                    token_count=8192,
+                    frame_token_length=self.image_token_length,
+                )
+            ])
             gen_kwargs = {
                 "max_new_tokens": gen_len_tokens,
                 "min_new_tokens": gen_len_tokens,
@@ -120,7 +128,7 @@ class LiquidGRPOTrainer(GRPOTrainer):
                 "synced_gpus": True,
                 "output_logits": True,
                 "return_dict_in_generate": True,
-                "logits_processor": self.image_logits_processor,
+                "logits_processor": image_logits_processor,
                 "use_cache": True
             }
 

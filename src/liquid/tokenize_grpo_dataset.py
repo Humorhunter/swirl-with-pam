@@ -527,6 +527,12 @@ class LiquidGRPOPreprocessor:
                         window_size: int = 1,
                         trajectory: bool = False,
                         debug_sample_size: Optional[int] = None):
+        if trajectory:
+            raise RuntimeError(
+                "Legacy trajectory tokenization in tokenize_grpo_dataset.py is "
+                "deprecated because it does not share the canonical FDM prompt "
+                "contract. Use scripts/build_trajectory_data.py instead."
+            )
         output_dir.mkdir(parents=True, exist_ok=True)
 
         indices = range(len(dataset))
