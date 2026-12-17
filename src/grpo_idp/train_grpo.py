@@ -26,11 +26,15 @@ from grpo_trainer import LiquidGRPOTrainer
 from grpo.ref_model import RefModelProvider
 from data.split_guard import assert_not_test_split_path
 from reward_module import FDPRewardModule
+from grpo.checkpoints import resolve_standalone_checkpoints
 
 @dataclass
 class LiquidGRPOConfig(GRPOConfig):
     dataset_paths: List[str] = field(default_factory=list)
     eval_dataset_path: Optional[str] = field(default=None, metadata={"help": "Path to tokenized validation dataset"})
+    reward_model_path: Optional[str] = field(default=None, metadata={"help": "Frozen reward checkpoint"})
+    ref_model_path: Optional[str] = field(default=None, metadata={"help": "KL reference checkpoint"})
+    allow_self_reward: bool = field(default=False, metadata={"help": "Explicitly allow reward path == policy path"})
     chunk_size: int = field(default=4)
     max_completion_length: int = field(default=128, metadata={"help": "Max text tokens for IDP"})
     our_temperature: float = field(default=0.8, metadata={"help": "GRPO decoding temperature for IDP"})
@@ -92,6 +96,7 @@ def main():
             "target_image_ids": [],
             "frame_image_ids": [],
             "num_future_frames": [],
+            "future_action_segments": [],
         }
 
         for ex in examples:
@@ -113,6 +118,12 @@ def main():
             batch["num_future_frames"].append(
                 int(ex.get("num_future_frames", 1))
             )
+            raw_segments = ex.get("future_action_segments")
+            batch["future_action_segments"].append(
+                [torch.tensor(segment, dtype=torch.long) for segment in raw_segments]
+                if raw_segments is not None
+                else []
+            )
 
         max_len = max(x.size(0) for x in batch["input_ids"])
         padded_ids, padded_mask = [], []
@@ -133,20 +144,28 @@ def main():
             "target_image_ids": batch["target_image_ids"],
             "frame_image_ids": batch["frame_image_ids"],
             "num_future_frames": batch["num_future_frames"],
+            "future_action_segments": batch["future_action_segments"],
         }
+
+    reward_path, ref_path = resolve_standalone_checkpoints(
+        model_config.model_name_or_path,
+        config.reward_model_path,
+        config.ref_model_path,
+        config.allow_self_reward,
+    )
 
     local_rank = int(os.environ.get("LOCAL_RANK", 0))
     device = torch.device(f"cuda:{local_rank}")
 
     print("Initializing FDP Reward Module...")
     reward_module = FDPRewardModule(
-        model_path=model_config.model_name_or_path,
+        model_path=reward_path,
         tokenizer=tokenizer,
         device=device,
         torch_dtype=torch.bfloat16
     )
     ref_provider = RefModelProvider(
-        model_path=model_config.model_name_or_path,
+        model_path=ref_path,
         tokenizer=tokenizer,
         device=device,
         torch_dtype=torch.bfloat16,

@@ -85,6 +85,10 @@ class LiquidGRPOTrainer(GRPOTrainer):
         target_images = inputs["target_image_ids"]
         frame_images = inputs.get("frame_image_ids")
         future_frame_counts = inputs.get("num_future_frames")
+        future_images = inputs.get("future_image_ids")
+        past_frame_counts = inputs.get("num_past_frames")
+        past_actions = inputs.get("past_actions")
+        action_segments = inputs.get("future_action_segments")
 
         batch_size = prompt_ids.shape[0]
         num_generations = self.num_generations
@@ -179,6 +183,10 @@ class LiquidGRPOTrainer(GRPOTrainer):
         repeated_target = []
         repeated_frames = []
         repeated_frame_counts = []
+        repeated_future_images = []
+        repeated_past_frame_counts = []
+        repeated_past_actions = []
+        repeated_action_segments = []
         for i, (src, tgt) in enumerate(zip(source_images, target_images)):
             for _ in range(num_generations):
                 repeated_source.append(src)
@@ -187,6 +195,14 @@ class LiquidGRPOTrainer(GRPOTrainer):
                     repeated_frames.append(frame_images[i])
                 if future_frame_counts is not None:
                     repeated_frame_counts.append(future_frame_counts[i])
+                if future_images is not None:
+                    repeated_future_images.append(future_images[i])
+                if past_frame_counts is not None:
+                    repeated_past_frame_counts.append(past_frame_counts[i])
+                if past_actions is not None:
+                    repeated_past_actions.append(past_actions[i])
+                if action_segments is not None:
+                    repeated_action_segments.append(action_segments[i])
 
 
         self.ref_model_provider.to_device()
@@ -212,6 +228,26 @@ class LiquidGRPOTrainer(GRPOTrainer):
             frame_count_chunk = (
                 repeated_frame_counts[i : i + chunk_size]
                 if future_frame_counts is not None
+                else None
+            )
+            future_chunk = (
+                repeated_future_images[i : i + chunk_size]
+                if future_images is not None
+                else None
+            )
+            past_count_chunk = (
+                repeated_past_frame_counts[i : i + chunk_size]
+                if past_frame_counts is not None
+                else None
+            )
+            past_actions_chunk = (
+                repeated_past_actions[i : i + chunk_size]
+                if past_actions is not None
+                else None
+            )
+            segments_chunk = (
+                repeated_action_segments[i : i + chunk_size]
+                if action_segments is not None
                 else None
             )
 
@@ -241,6 +277,10 @@ class LiquidGRPOTrainer(GRPOTrainer):
                     completions=c_chunk,
                     frame_image_ids=frame_chunk,
                     num_future_frames=frame_count_chunk,
+                    future_image_ids=future_chunk,
+                    num_past_frames=past_count_chunk,
+                    past_actions=past_actions_chunk,
+                    future_action_segments=segments_chunk,
                 )
                 reward_parts.append(weight * r_i)
                 reward_fn.to_cpu()

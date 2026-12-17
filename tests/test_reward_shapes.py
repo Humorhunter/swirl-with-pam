@@ -97,6 +97,7 @@ def test_fdp_reward_shape_with_multistep_frame_pairs():
         completions=[torch.tensor([14, 15])],
         frame_image_ids=[frames],
         num_future_frames=[2],
+        future_action_segments=[[torch.tensor([14]), torch.tensor([15])]],
     )
 
     assert rewards.shape == (1,)
@@ -149,3 +150,23 @@ def test_fdp_reward_prefers_more_likely_target_frame():
     )
 
     assert high.item() > low.item()
+
+
+def test_fdp_reward_prefers_explicit_action_segments():
+    module = make_fdp()
+    frames = torch.tensor([[10, 11], [12, 13], [16, 17]])
+
+    def fail(*args, **kwargs):
+        raise AssertionError("heuristic segment split should not run")
+
+    module._action_segments = fail
+    rewards = module(
+        source_image_ids=[frames[0]],
+        target_image_ids=[frames[1]],
+        completions=[torch.tensor([14, 15])],
+        frame_image_ids=[frames],
+        num_future_frames=[2],
+        future_action_segments=[[torch.tensor([14]), torch.tensor([15])]],
+    )
+    assert rewards.shape == (1,)
+    assert torch.isfinite(rewards).all()

@@ -34,6 +34,9 @@ export PYTHONPATH="${PYTHONPATH:-}:$REPO_ROOT:$REPO_ROOT/src"
 
 CKPT_ROOT="${CKPT_ROOT:-$REPO_ROOT/rlwm-checkpoints}"
 MODEL_PATH="${MODEL_PATH:-$REPO_ROOT/rlwm-checkpoints/Gemma_2B_Liquid-sft/final}"
+FDM_REWARD_PATH="${FDM_REWARD_PATH:-$MODEL_PATH}"
+IDM_REWARD_PATH="${IDM_REWARD_PATH:-$MODEL_PATH}"
+REF_PATH="${REF_PATH:-$MODEL_PATH}"
 
 # ==============================================================================
 # 可配置参数（改这里即可，无需改下面的命令）
@@ -58,6 +61,8 @@ echo "===== [1/3] FDM 训练 (trajectory_fdm, gen_len=${GEN_LEN}) ====="
 RUN_NAME=Liquid_V1_7B-trajectory-fdm-ctx${CONTEXT_LEN}-gen${GEN_LEN}-seed${SEED}
 python src/grpo/train_grpo.py \
     --model_name_or_path ${MODEL_PATH} \
+    --reward_model_path ${IDM_REWARD_PATH} \
+    --ref_model_path ${REF_PATH} \
     --dataset_paths \
         ${DATASET_ROOT}/tokenized/trajectory_fdm/train/hf_dataset \
     --eval_dataset_path ${DATASET_ROOT}/tokenized/trajectory_fdm/val/hf_dataset \
@@ -88,6 +93,8 @@ echo "===== [2/3] IDM 训练 (trajectory_idm) ====="
 RUN_NAME=Liquid_V1_7B-trajectory-idm-ctx${CONTEXT_LEN}-gen${GEN_LEN}-seed${SEED}
 python src/grpo_idp/train_grpo.py \
     --model_name_or_path ${MODEL_PATH} \
+    --reward_model_path ${FDM_REWARD_PATH} \
+    --ref_model_path ${REF_PATH} \
     --dataset_paths \
         ${DATASET_ROOT}/tokenized/trajectory_idm/train/hf_dataset \
     --eval_dataset_path ${DATASET_ROOT}/tokenized/trajectory_idm/val/hf_dataset \

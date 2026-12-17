@@ -36,6 +36,7 @@ def test_idm_collate_requires_and_returns_image_pairs():
             "source_image_ids": [100, 101],
             "target_image_ids": [102, 103],
             "frame_image_ids": [[100, 101], [102, 103], [104, 105]],
+            "future_action_segments": [[9], [10]],
             "num_future_frames": 2,
         }
     ]
@@ -46,6 +47,7 @@ def test_idm_collate_requires_and_returns_image_pairs():
     assert batch["target_image_ids"][0].tolist() == [102, 103]
     assert batch["frame_image_ids"][0].tolist() == [[100, 101], [102, 103], [104, 105]]
     assert batch["num_future_frames"] == [2]
+    assert [x.tolist() for x in batch["future_action_segments"][0]] == [[9], [10]]
 
 
 def test_pam_collate_uses_pam_prompt_and_legacy_action_field_is_not_required():
@@ -56,6 +58,11 @@ def test_pam_collate_uses_pam_prompt_and_legacy_action_field_is_not_required():
             "future_action_ids": [9, 10],
             "source_image_ids": [100],
             "target_image_ids": [101],
+            "frame_image_ids": [[100], [102], [104]],
+            "future_image_ids": [104],
+            "num_past_frames": 2,
+            "num_future_frames": 1,
+            "past_actions": ["a0"],
         }
     ]
 
@@ -64,3 +71,7 @@ def test_pam_collate_uses_pam_prompt_and_legacy_action_field_is_not_required():
     assert batch["input_ids"].tolist() == [[1]]
     assert batch["action_input_ids"][0].tolist() == [9, 10]
     assert batch["reward_prompt_ids"].tolist() == [[1, 2, 3]]
+    assert batch["frame_image_ids"][0].tolist() == [[100], [102], [104]]
+    assert batch["future_image_ids"][0].tolist() == [104]
+    assert batch["num_past_frames"] == [2]
+    assert batch["past_actions"] == [["a0"]]

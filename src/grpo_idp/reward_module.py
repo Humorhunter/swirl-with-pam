@@ -141,6 +141,7 @@ class FDPRewardModule:
         completions: List[torch.Tensor],
         frame_image_ids: Optional[List[torch.Tensor]] = None,
         num_future_frames: Optional[List[int]] = None,
+        future_action_segments: Optional[List[List[torch.Tensor]]] = None,
         **kwargs
     ) -> torch.Tensor:
         """
@@ -174,7 +175,26 @@ class FDPRewardModule:
             n_future = 1
             if num_future_frames is not None:
                 n_future = int(num_future_frames[i])
-            segments = self._action_segments(action, n_future)
+            segments = None
+            if future_action_segments is not None:
+                explicit = future_action_segments[i]
+                if len(explicit) == n_future:
+                    explicit_segments = []
+                    for segment in explicit:
+                        tensor = (
+                            segment.to(dtype=torch.long, device=self.target_device)
+                            if isinstance(segment, torch.Tensor)
+                            else torch.tensor(segment, dtype=torch.long, device=self.target_device)
+                        )
+                        tensor = tensor[tensor != pad_id] if pad_id is not None else tensor
+                        if tensor.numel() == 0:
+                            explicit_segments = []
+                            break
+                        explicit_segments.append(tensor)
+                    if explicit_segments:
+                        segments = explicit_segments
+            if segments is None:
+                segments = self._action_segments(action, n_future)
 
             pairs = []
             if frame_image_ids is not None:

@@ -33,6 +33,7 @@ from data.split_guard import assert_not_test_split_path
 from grpo.ref_model import RefModelProvider
 from grpo.reward_module import IDPRewardModule
 from grpo.pam_module import PAMRewardModule
+from grpo.fdm_reward import FDMActionRewardModule
 
 
 @dataclass
@@ -147,14 +148,22 @@ def collate_fn(examples: List[dict], tokenizer, phase: str) -> dict:
     prompt_key = PHASE_PROMPT_KEYS[phase]
     batch = {"input_ids": [], "attention_mask": [], "action_input_ids": []}
     needs_images = phase in ("idm", "pam")
-    needs_frame_sequence = phase == "idm"
+    needs_frame_sequence = phase in ("idm", "pam")
     needs_reward_prompt = phase == "pam"
+    needs_fdm_reward = phase == "pam"
     if needs_images:
         batch["source_image_ids"] = []
         batch["target_image_ids"] = []
     if needs_frame_sequence:
         batch["frame_image_ids"] = []
         batch["num_future_frames"] = []
+    if needs_fdm_reward:
+        batch["future_image_ids"] = []
+        batch["num_past_frames"] = []
+        batch["past_actions"] = []
+    needs_action_segments = phase in ("idm", "pam")
+    if needs_action_segments:
+        batch["future_action_segments"] = []
     if needs_reward_prompt:
         batch["reward_prompt_ids"] = []
         batch["reward_prompt_mask"] = []
@@ -205,6 +214,27 @@ def collate_fn(examples: List[dict], tokenizer, phase: str) -> dict:
             batch["num_future_frames"].append(
                 int(ex.get("num_future_frames", 1))
             )
+        if needs_action_segments:
+            raw_segments = ex.get("future_action_segments")
+            batch["future_action_segments"].append(
+                [torch.tensor(segment, dtype=torch.long) for segment in raw_segments]
+                if raw_segments is not None
+                else []
+            )
+        if needs_fdm_reward:
+            future_ids = ex.get("future_image_ids")
+            if future_ids is None:
+                raise KeyError(
+                    "PAM sample lacks future_image_ids; rebuild trajectory data "
+                    "for the action-conditioned FDM reward"
+                )
+            batch["future_image_ids"].append(
+                torch.tensor(future_ids, dtype=torch.long)
+            )
+            batch["num_past_frames"].append(
+                int(ex.get("num_past_frames", 0))
+            )
+            batch["past_actions"].append(list(ex.get("past_actions", [])))
 
     # left-pad to equal prompt length
     max_len = max(x.size(0) for x in batch["input_ids"])
@@ -229,6 +259,12 @@ def collate_fn(examples: List[dict], tokenizer, phase: str) -> dict:
     if needs_frame_sequence:
         result["frame_image_ids"] = batch["frame_image_ids"]
         result["num_future_frames"] = batch["num_future_frames"]
+    if needs_fdm_reward:
+        result["future_image_ids"] = batch["future_image_ids"]
+        result["num_past_frames"] = batch["num_past_frames"]
+        result["past_actions"] = batch["past_actions"]
+    if needs_action_segments:
+        result["future_action_segments"] = batch["future_action_segments"]
 
     if needs_reward_prompt:
         reward_max_len = max(x.size(0) for x in batch["reward_prompt_ids"])
@@ -358,9 +394,9 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
     reward_modules = []
 
     # Reward routing.  FDM uses frozen IDM + PAM.  IDM uses frozen FDP + PAM.
-    # PAM uses frozen IDP with a separate observed-image prompt, because FDM
-    # still lacks an action-conditioned image-scoring interface; the frozen
-    # PAM prior is only a fallback when no IDM checkpoint is configured.
+    # PAM uses the action-conditioned FDM reward and, when available, IDP on
+    # observed frames.  The frozen PAM prior is only a fallback when no FDM
+    # checkpoint exists.
     if phase == "fdm":
         reward_modules = [
             IDPRewardModule(
@@ -397,7 +433,26 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
                 ),
             )
     elif phase == "pam":
-        if config.idm_checkpoint:
+        if config.fdm_checkpoint:
+            reward_modules = [
+                FDMActionRewardModule(
+                    model_path=config.fdm_checkpoint,
+                    tokenizer=tokenizer,
+                    device=device,
+                    torch_dtype=torch.bfloat16,
+                )
+            ]
+            if config.idm_checkpoint:
+                reward_modules.append(
+                    IDPRewardModule(
+                        model_path=config.idm_checkpoint,
+                        tokenizer=tokenizer,
+                        device=device,
+                        torch_dtype=torch.bfloat16,
+                        frame_token_length=1024,
+                    )
+                )
+        elif config.idm_checkpoint:
             reward_modules = [
                 IDPRewardModule(
                     model_path=config.idm_checkpoint,

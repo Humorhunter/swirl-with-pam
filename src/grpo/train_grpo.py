@@ -16,6 +16,7 @@ from grpo_trainer import LiquidGRPOTrainer
 from ref_model import RefModelProvider
 from data.split_guard import assert_not_test_split_path
 from reward_module import IDPRewardModule
+from grpo.checkpoints import resolve_standalone_checkpoints
 
 _original_torch_save = torch.save
 def safe_torch_save(obj, f, *args, **kwargs):
@@ -27,6 +28,9 @@ torch.save = safe_torch_save
 class LiquidGRPOConfig(GRPOConfig):
     dataset_paths: List[str] = field(default_factory=list)
     eval_dataset_path: Optional[str] = field(default=None, metadata={"help": "Path to tokenized validation dataset"})
+    reward_model_path: Optional[str] = field(default=None, metadata={"help": "Frozen reward checkpoint"})
+    ref_model_path: Optional[str] = field(default=None, metadata={"help": "KL reference checkpoint"})
+    allow_self_reward: bool = field(default=False, metadata={"help": "Explicitly allow reward path == policy path"})
     chunk_size: int = field(default=4, metadata={"help": "Generations per pass to fit in VRAM"})
     gen_len: int = field(default=1, metadata={
         "help": "Number of future frames the FDM generates. 1 = single step (default). "
@@ -105,7 +109,9 @@ def main():
             batch = {"input_ids": [], "attention_mask": [], "action_input_ids": []}
             for ex in examples:
                 prompt = torch.tensor(ex['fdp_prompt_ids'], dtype=torch.long)
-                action = torch.tensor(ex['action_ids'], dtype=torch.long)
+                action = torch.tensor(
+                    ex.get('future_action_ids', ex['action_ids']), dtype=torch.long
+                )
 
                 batch["input_ids"].append(prompt)
                 batch["attention_mask"].append(torch.ones(len(prompt), dtype=torch.long))
@@ -129,16 +135,23 @@ def main():
                 "action_input_ids": batch["action_input_ids"]
             }
 
+    reward_path, ref_path = resolve_standalone_checkpoints(
+        model_config.model_name_or_path,
+        config.reward_model_path,
+        config.ref_model_path,
+        config.allow_self_reward,
+    )
+
     local_rank = int(os.environ.get("LOCAL_RANK", 0))
     device = torch.device(f"cuda:{local_rank}")
     reward_module = IDPRewardModule(
-        model_path=model_config.model_name_or_path,
+        model_path=reward_path,
         tokenizer=tokenizer,
         device=device,
         torch_dtype=torch.bfloat16
     )
     ref_provider = RefModelProvider(
-        model_path=model_config.model_name_or_path,
+        model_path=ref_path,
         tokenizer=tokenizer,
         device=device,
         torch_dtype=torch.bfloat16,
