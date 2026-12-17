@@ -163,7 +163,7 @@ SFT labels：
 - [x] `ThreeBodyConfig` 增加 `gradient_checkpointing` 等缺失字段。
 - [x] 按 phase 选择 FDM 图像 trainer / IDM/PAM 文本 trainer。
 - [x] phase-specific collate：FDM、IDM、PAM 字段不同。
-- [x] 修正 phase reward 集合，并明确 KL reference（FDM=IDP+PAM，IDM=FDP+PAM，PAM=IDP；完整 FDM action-conditioned reward 仍待补）。
+- [x] 修正 phase reward 集合，并明确 KL reference（FDM=IDP+PAM，IDM=FDP+PAM，PAM=FDMActionReward+IDP；无 FDM checkpoint 时回退 IDP/PAM）。
 - [x] 非 rank0 不再访问未定义 `final_dir`。
 - [x] 每个 phase 结束保存/清理，支持中断恢复。
 - [x] 加 phase 选择/配置单元测试。
@@ -176,14 +176,14 @@ SFT labels：
   - `score_true_prior(A_true | A_past)`：不包含生成动作。
   - `score_generated(A_generated | A_past)`：对生成动作打分。
 - [x] 修 `-per_token_loss.clamp(min=-10)` 的 no-op。
-- [x] FDP reward 支持逐帧/逐动作序列，而不是只取首尾。
+- [x] FDP reward 支持逐帧/逐动作序列；数据构建输出 `future_action_segments`，reward 优先使用显式分段，失败回退单步。
 - [x] 加 reward 形状与有限性测试。
 - [x] 加 reward 单调性测试。
 
 ### Stage 6：评测与论文实验
 
 - [x] 固定 id/ood 评测脚本；训练入口已用 `split_guard` 禁止加载测试集。
-- [ ] 指标：动作 token accuracy、图像重建/VQ 指标、闭环 consistency、reward、KL。（token-level 脚本已提供；闭环/reward/KL 待接真实模型）
+- [x] 指标：动作 token accuracy、图像 token 指标、闭环 PAM->FDM 评测已接入；可选 VQ 解码 PSNR/SSIM 接口已加。真实图像重建/VQ、reward/KL 仍需真实模型。
 - [ ] 消融：FDM only、IDM only、双体、三体、无 PAM、不同 C/N。
 - [ ] 多 seed，报告均值与置信区间。（`SEED` 已参数化；尚未运行）
 - [ ] 超参和失败案例记录。
@@ -204,6 +204,19 @@ python -m pytest tests/ -q
 ## 6. 进度日志
 
 按时间追加，最新在上。
+
+### 2026-12-17
+
+- 新增 `src/data/trajectory_prompts.py`，统一 FDM/IDM/PAM prompt 与 future frame `<eoi>` 构造；`build_trajectory_data.py` 与旧 timeline tokenizer 统一到该契约，旧 `tokenize_grpo_dataset.py --trajectory` 路径显式拒绝以避免格式漂移。
+- FDM GRPO/eval 改为一帧 `1024 image tokens + <eoi>`，新增 stateful `FrameEoiLogitsProcessor`，generation 长度 `N * 1025`；IDP reward 按 `<eoi>` 切分多帧。
+- 新增 `FDMActionRewardModule`：用冻结 FDM 对 PAM 生成的 action plan + 真实 future frames 做 plan-level scoring；PAM phase reward 路由接入 FDM reward，并保留 IDP 辅助奖励。
+- 新增 `src/inference/trajectory_rollout.py` 与 `scripts/rollout_trajectory.py`，支持 PAM plan -> FDM frames 闭环推理与 teacher-forced 模式。
+- 独立 `train_grpo.py` / `train_grpo_idp` 增加 `reward_model_path`、`ref_model_path`、`allow_self_reward`，禁止静默自奖励；`train_trajectory.sh` 增加对应路径参数。
+- `scripts/evaluate_trajectory.py` 支持 `--mode pam_rollout`、可选 VQ 解码后的 PSNR/SSIM 指标；新增 `vision_metrics.py`。
+- 数据构建输出 `future_action_segments`，FDP reward 优先使用显式 action 分段；更新 collate、text trainer、standalone IDM collate。
+- 新增单元测试覆盖 canonical prompt、eoi logits、FDM action reward、rollout、standalone checkpoint、vision metrics 与显式分段 fallback。
+- 当前 `pytest tests/ -q` 为 52 passed；`py_compile`、`bash -n scripts/train_trajectory.sh`、`rollout_trajectory.py --help`、`evaluate_trajectory.py --help` 通过。
+- 仍需真实模型/数据/权重执行真实 smoke、闭环指标、reward/KL、消融和多 seed，见第 7 节。
 
 ### 2026-12-14
 
