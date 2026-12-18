@@ -17,7 +17,7 @@ from transformers.trainer_utils import get_last_checkpoint
 from train.arguments import ModelArguments, DataArguments, CustomTrainingArguments
 from train.data_utils import load_and_mix_datasets, CustomDataCollator
 from train.trainer import LiquidTrainer
-from utils import MetricsCallback, init_distributed_mode, setup_logging
+from utils import MetricsCallback, ensure_token_embeddings, init_distributed_mode, setup_logging
 
 logging.basicConfig(
     format="%(asctime)s - %(levelname)s - %(name)s - %(message)s",
@@ -142,7 +142,7 @@ def main():
         trust_remote_code=True,
         attn_implementation="flash_attention_2" if model_args.use_flash_attention_2 else None,
     )
-    model.resize_token_embeddings(len(tokenizer))
+    ensure_token_embeddings(model, tokenizer)
     
     if training_args.gradient_checkpointing:
         if global_rank == 0:

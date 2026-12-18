@@ -17,6 +17,7 @@ from ref_model import RefModelProvider
 from data.split_guard import assert_not_test_split_path
 from reward_module import IDPRewardModule
 from grpo.checkpoints import resolve_standalone_checkpoints
+from utils import ensure_token_embeddings
 
 _original_torch_save = torch.save
 def safe_torch_save(obj, f, *args, **kwargs):
@@ -164,7 +165,7 @@ def main():
         use_cache=False,
         low_cpu_mem_usage=True,
     )
-    model.resize_token_embeddings(len(tokenizer))
+    ensure_token_embeddings(model, tokenizer)
 
     if config.gradient_checkpointing:
         model.gradient_checkpointing_enable()

@@ -27,6 +27,7 @@ if str(SRC_ROOT) not in sys.path:
     sys.path.append(str(SRC_ROOT))
 
 from grpo.grpo_trainer import LiquidGRPOTrainer as ImageGRPOTrainer
+from utils import ensure_token_embeddings
 from grpo_idp.grpo_trainer import LiquidGRPOTrainer as TextGRPOTrainer
 from grpo_idp.reward_module import FDPRewardModule
 from data.split_guard import assert_not_test_split_path
@@ -377,7 +378,7 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
         use_cache=False,
         low_cpu_mem_usage=True,
     )
-    model.resize_token_embeddings(len(tokenizer))
+    ensure_token_embeddings(model, tokenizer)
     if config.gradient_checkpointing:
         model.gradient_checkpointing_enable()
 

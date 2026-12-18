@@ -133,3 +133,18 @@ def tokenizer_image_token(prompt, tokenizer, image_token_index=LIQUID_IMAGE_TOKE
             return torch.tensor(input_ids, dtype=torch.long)
         raise ValueError(f'Unsupported tensor type: {return_tensors}')
     return input_ids
+
+
+def ensure_token_embeddings(model, tokenizer):
+    """Grow embeddings for added tokens without shrinking image vocabulary.
+
+    SWIRL checkpoints often reserve VQ image token IDs beyond the text
+    tokenizer's length (e.g. vocab 264192 with a 256000-token tokenizer).
+    Calling ``resize_token_embeddings(len(tokenizer))`` would silently drop
+    those image rows, so only resize when the tokenizer is longer.
+    """
+    current = model.get_input_embeddings().num_embeddings
+    target = len(tokenizer)
+    if target > current:
+        model.resize_token_embeddings(target)
+    return model.get_input_embeddings().num_embeddings

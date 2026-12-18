@@ -62,6 +62,8 @@ accelerate launch \
     --mixed_precision bf16 \
     src/grpo/train_grpo.py \
         --model_name_or_path ${CKPT_PATH} \
+    --allow_self_reward True \
+        --allow_self_reward True \
         --dataset_paths \
             ${DATASET_ROOT}/unsupervised-frames-ucf-kinetics-mit/tokenized_liquid_ucf_grpo \
         --output_dir ${CKPT_ROOT}/${RUN_NAME} \
@@ -93,6 +95,8 @@ accelerate launch \
     --mixed_precision bf16 \
     src/grpo_idp/train_grpo.py \
         --model_name_or_path ${CKPT_PATH} \
+    --allow_self_reward True \
+        --allow_self_reward True \
         --dataset_paths \
             ${DATASET_ROOT}/unsupervised-frames-ucf-kinetics-mit/tokenized_liquid_ucf_idp_grpo \
         --output_dir ${CKPT_ROOT}/${RUN_NAME} \

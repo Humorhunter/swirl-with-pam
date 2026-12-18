@@ -147,7 +147,7 @@ SFT labels：
 - [x] IDM/PAM SFT labels 使用正确动作序列。
 - [x] 输出 `trajectory_sft/train` 与 `trajectory_sft/val`，不再随机切分。
 - [x] `sft_trajectory.py` 优先加载官方 train/val；无 val 时明确警告。
-- [x] `resize_token_embeddings` 使用 `len(tokenizer)`，不硬编码 264192。
+- [x] 新增 `ensure_token_embeddings`：只在 tokenizer 长于模型词表时扩容，避免把 264192 的 VQ 图像词表缩到 256000。
 - [x] 加 SFT 数据格式单元测试。
 
 ### Stage 3：IDM / FDM trainer 正确性
@@ -205,6 +205,15 @@ python -m pytest tests/ -q
 
 按时间追加，最新在上。
 
+### 2026-12-18
+
+- 真实资源 smoke：只读访问 `/DATA/DATANAS1/wangh/datasets/PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes` 与 `/DATA/DATANAS1/wangh/swirl-with-pam/models`，用 `Liquid_V1_7B` tokenizer 对 2 个 run 构建 8 个窗口，`future_image_ids` 为 `2 * 1025`，FDM SFT label 含每帧 `<eoi>`（token id 8）。
+- 真实 FDM 生成 smoke 成功：`evaluate_trajectory.py --task fdm --mode teacher_forced` 在 `Liquid_V1_7B` 上生成 2 帧，`mean_predicted_len=2048`（2 帧 image tokens，`<eoi>` 已剥离）。
+- 发现并修复真实 bug：`Liquid_V1_7B` 的 `vocab_size=264192`，tokenizer 长度仅 256000；旧代码 `resize_token_embeddings(len(tokenizer))` 会缩掉 VQ 图像 embedding，导致 CUDA `srcIndex < srcSelectDimSize`。新增 `ensure_token_embeddings`，所有 SFT/GRPO/reward/ref/eval/rollout 入口改为只扩容不缩容。
+- `pam_rollout` 真实 smoke 跑通；未训练的 PAM 模型立即输出 EOS，动作 plan 为空，因此动作指标为 0，这是模型行为而非脚本崩溃。
+- 新增 `tests/test_token_embeddings.py`；当前 `pytest tests/ -q` 为 54 passed。
+- 仍需真实 PAM checkpoint、完整训练与消融；当前 `/DATA` 只有基础/IDM/FDM 权重，没有已训练的三体 PAM checkpoint。
+
 ### 2026-12-17
 
 - 新增 `src/data/trajectory_prompts.py`，统一 FDM/IDM/PAM prompt 与 future frame `<eoi>` 构造；`build_trajectory_data.py` 与旧 timeline tokenizer 统一到该契约，旧 `tokenize_grpo_dataset.py --trajectory` 路径显式拒绝以避免格式漂移。
@@ -215,7 +224,7 @@ python -m pytest tests/ -q
 - `scripts/evaluate_trajectory.py` 支持 `--mode pam_rollout`、可选 VQ 解码后的 PSNR/SSIM 指标；新增 `vision_metrics.py`。
 - 数据构建输出 `future_action_segments`，FDP reward 优先使用显式 action 分段；更新 collate、text trainer、standalone IDM collate。
 - 新增单元测试覆盖 canonical prompt、eoi logits、FDM action reward、rollout、standalone checkpoint、vision metrics 与显式分段 fallback。
-- 当前 `pytest tests/ -q` 为 52 passed；`py_compile`、`bash -n scripts/train_trajectory.sh`、`rollout_trajectory.py --help`、`evaluate_trajectory.py --help` 通过。
+- 当前 `pytest tests/ -q` 为 52 passed（12-18 更新为 54）；`py_compile`、`bash -n scripts/train_trajectory.sh`、`rollout_trajectory.py --help`、`evaluate_trajectory.py --help` 通过。
 - 仍需真实模型/数据/权重执行真实 smoke、闭环指标、reward/KL、消融和多 seed，见第 7 节。
 
 ### 2026-12-14
@@ -227,7 +236,7 @@ python -m pytest tests/ -q
 - 已修 `PAMRewardModule` 的 clamp 与两种打分模式；三体已按 phase 选择 trainer、配置与 collate；reward 已改为多函数加权。
 - 已新增 fake-data builder roundtrip 测试和 three-body collate 测试；当前 `pytest tests/ -q` 为 18 passed，所有修改文件 `py_compile` 通过。
 - 已新增 `src/grpo/rollout_order.py`，修复 GRPO chunked generation 的 prompt/generation 顺序，并加单元测试。
-- 已将 IDP/FDP/PAM reward 的 clamp 统一为 `(-per_token_loss).clamp(min=-10.0)`，reward 模型 resize 改为 `len(tokenizer)`；IDM phase 奖励增加 frozen FDP。
+- 已将 IDP/FDP/PAM reward 的 clamp 统一为 `(-per_token_loss).clamp(min=-10.0)`，reward 模型 resize 改为 `len(tokenizer)`（12-18 修正为 `ensure_token_embeddings`，避免缩掉图像词表）；IDM phase 奖励增加 frozen FDP。
 - 已新增 `src/grpo/ref_model.py`，将 KL reference 从 reward model 分离，三个入口与三体训练均显式加载 phase checkpoint。
 - PAM 样本新增 `reward_prompt_ids`（观测帧 IDM prompt），PAM phase 使用冻结 IDP reward；collate 与 text trainer 支持独立 reward prompt。
 - FDP reward 增加多步模式：按生成 action plan 切分并匹配观测帧对，无法切分时回退单步；IDM collate 传入 `frame_image_ids` 与 `num_future_frames`。
@@ -247,7 +256,7 @@ python -m pytest tests/ -q
 
 ## 7. 当前阻塞（需要外部资源）
 
-以下事项属于实验执行，不是代码修复；当前仓库没有模型权重、VQ tokenizer、训练数据或真实 checkpoint，无法生成可信结果：
+以下事项属于实验执行，不是代码修复。`/DATA` 中已有基础模型、VQ tokenizer、数据与部分 FDM/IDM checkpoint，但缺少训练好的 PAM/三体 checkpoint；仍无法生成可信的完整实验结果：
 
 - Stage 6 的闭环 consistency、reward/KL 指标需要真实模型与数据。
 - 消融实验（FDM only、IDM only、双体、三体、无 PAM、不同 C/N）。

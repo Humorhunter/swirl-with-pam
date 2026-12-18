@@ -21,6 +21,8 @@ import sys
 from pathlib import Path
 
 import deepspeed
+
+from utils import ensure_token_embeddings
 import torch
 from torch.utils.data import DataLoader
 from torch.nn.utils.rnn import pad_sequence
@@ -181,7 +183,7 @@ def main():
         use_cache=False,
         low_cpu_mem_usage=True,
     )
-    model.resize_token_embeddings(len(tokenizer))
+    ensure_token_embeddings(model, tokenizer)
     model.gradient_checkpointing_enable()
     model = model.to(device)
 

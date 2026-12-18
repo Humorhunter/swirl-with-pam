@@ -31,6 +31,7 @@ from evaluation.trajectory.vision_metrics import evaluate_decoded_frames
 from grpo.logits import FrameEoiLogitsProcessor
 from grpo_idp.grpo_trainer import LiquidTextTokenLogitsProcessor
 from inference.trajectory_rollout import rollout_trajectory
+from utils import ensure_token_embeddings
 
 PROMPT_KEYS = {
     "fdm": "fdp_prompt_ids",
@@ -90,7 +91,7 @@ def main():
         low_cpu_mem_usage=True,
     ).to(device)
     model.eval()
-    model.resize_token_embeddings(len(tokenizer))
+    ensure_token_embeddings(model, tokenizer)
 
     special_ids = {
         tokenizer.pad_token_id,
@@ -136,7 +137,7 @@ def main():
         ).to(device)
         pam_model.eval()
         if len(tokenizer) > pam_model.get_input_embeddings().num_embeddings:
-            pam_model.resize_token_embeddings(len(tokenizer))
+            ensure_token_embeddings(pam_model, tokenizer)
 
     ds = load_from_disk(args.data_path)
     if args.max_samples is not None:

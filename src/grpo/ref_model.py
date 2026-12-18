@@ -9,6 +9,8 @@ import torch.nn.functional as F
 import transformers.modeling_utils
 from transformers import AutoModelForCausalLM
 
+from utils import ensure_token_embeddings
+
 
 class RefModelProvider:
     """Frozen policy snapshot used for the GRPO KL reference.
@@ -78,7 +80,7 @@ class RefModelProvider:
                 model = AutoModelForCausalLM.from_pretrained(
                     model_path, attn_implementation=impl, **load_kwargs
                 )
-                model.resize_token_embeddings(len(self.tokenizer))
+                ensure_token_embeddings(model, self.tokenizer)
                 return model
             except ImportError as exc:
                 last_error = exc

@@ -2,6 +2,8 @@ import torch
 import torch.nn.functional as F
 from transformers import AutoModelForCausalLM
 import transformers.modeling_utils
+
+from utils import ensure_token_embeddings
 import gc
 import contextlib
 from typing import List
@@ -320,7 +322,7 @@ class IDPRewardModule:
                     attn_implementation=impl,
                     **load_kwargs,
                 )
-                model.resize_token_embeddings(len(self.tokenizer))
+                ensure_token_embeddings(model, self.tokenizer)
                 return model
             except ImportError as exc:
                 last_error = exc

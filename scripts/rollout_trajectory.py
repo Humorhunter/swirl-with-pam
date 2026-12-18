@@ -32,6 +32,7 @@ for p in (REPO_ROOT, REPO_ROOT / "src"):
         sys.path.append(str(p))
 
 from inference.trajectory_rollout import rollout_trajectory
+from utils import ensure_token_embeddings
 
 
 def parse_args():
@@ -73,9 +74,9 @@ def main():
     pam_model = _load_model(args.pam_model_path, device)
     fdm_model = _load_model(args.fdm_model_path, device)
     if len(tokenizer) > pam_model.get_input_embeddings().num_embeddings:
-        pam_model.resize_token_embeddings(len(tokenizer))
+        ensure_token_embeddings(pam_model, tokenizer)
     if len(tokenizer) > fdm_model.get_input_embeddings().num_embeddings:
-        fdm_model.resize_token_embeddings(len(tokenizer))
+        ensure_token_embeddings(fdm_model, tokenizer)
 
     with open(args.samples_json, encoding="utf-8") as f:
         samples = json.load(f)
