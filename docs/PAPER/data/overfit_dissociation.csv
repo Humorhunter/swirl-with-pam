@@ -1,0 +1,5 @@
+metric,train_before,train_after,val_before,val_after
+tf_global_ce,0.83111,0.00686,1.15315,1.92908
+tf_motion_ce,3.76637,0.02577,4.49580,6.92440
+generated_motion_lpips,0.38863,0.14135,0.51694,0.51611
+token_agreement_input,98.862,76.714,94.946,94.946

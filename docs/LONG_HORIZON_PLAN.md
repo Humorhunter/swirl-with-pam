@@ -205,6 +205,13 @@ python -m pytest tests/ -q
 
 按时间追加，最新在上。
 
+### 2026-12-19
+
+- 完成现有可读实验证据盘点：可读共享报告覆盖 2026-07-24 至 2026-09-28、可读输出覆盖至 2026-09-26；2026-10/11 的部分共享目录（`dynamic_latent_v2_*`、`final_summary_20261103_zh`、`domino_motion_showcase_20261103`）及部分报告无读取权限，未将其内容写入论文或推断结果。
+- 建立论文工作区 `docs/PAPER/`：`RESEARCH_NOTES.md`（顶会结构、相关 latent-action 工作、auto-research 流程）、`EVIDENCE_LEDGER.md`（所有可引用数字与来源，含 PENDING 实验）、`PAPER_OUTLINE.md`（诊断/框架论文提纲与 claim-to-evidence 映射）、`EXECUTION_PLAN.md`（G0-G4 证据门禁与 7 次 wake 计划）、`PAPER_DRAFT.md` 与 `main.tex`/`refs.bib` 初稿。
+- 论文定位调整为诊断/框架论文：可读实验中 teacher-forced loss 下降但自由生成接近复制、历史加密/门控潜动力学无明确 motion 增益、小样本过拟合与格式准确率不带来物理能力；三体框架仅有 54 tests 与真实 smoke，明确不声称已训练 PAM 或三体增益。
+- 完成代码框架审计：确认 canonical window/prompt、`<eoi>`、split guard、reward/ref 分离、PAM->FDM rollout、VQ embedding 只扩容修复均对应论文工程贡献；后续需要真实 PAM/三体训练、消融、多 seed 后才可升级为方法论文。
+
 ### 2026-12-18
 
 - 真实资源 smoke：只读访问 `/DATA/DATANAS1/wangh/datasets/PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes` 与 `/DATA/DATANAS1/wangh/swirl-with-pam/models`，用 `Liquid_V1_7B` tokenizer 对 2 个 run 构建 8 个窗口，`future_image_ids` 为 `2 * 1025`，FDM SFT label 含每帧 `<eoi>`（token id 8）。

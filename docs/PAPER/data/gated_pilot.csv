@@ -1,0 +1,5 @@
+group,global_lpips,motion_lpips,motion_ssim,background_lpips
+B-SEQ,0.1913,0.4168,0.1359,0.1757
+G-BASE,0.1912,0.4168,0.1359,0.1757
+G-DYN,0.1912,0.4168,0.1359,0.1757
+SOURCE-COPY,0.0738,0.3716,0.1863,0.0535

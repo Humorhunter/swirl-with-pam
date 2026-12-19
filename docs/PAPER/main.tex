@@ -1,0 +1,503 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+% Draft note: this is an arXiv-style working manuscript. Switch to the venue style
+% file and complete the author block before submission.
+\newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
+
+\title{Beyond Falling Loss: Diagnosing Copy Collapse and Interface Failures in Latent-Action Visual World Models}
+\author{Anonymous draft\thanks{Author list to be finalized before submission.}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Latent-action world models promise to learn dynamics from state-only videos by alternating
+forward dynamics, inverse dynamics, and action priors. Yet on multi-step synthetic physical
+interaction scenes we observe a persistent dissociation: teacher-forced cross-entropy can fall
+sharply while free-running rollouts remain nearly static copies of the last observation. We
+report a controlled diagnostic study of a SWIRL-style forward/inverse dynamics adaptation built
+on Liquid-7B with VQ image tokens on Dominoes and MOVi-A. Using trajectory-isolated splits,
+RAW\_COPY, VQ\_COPY, and GT\_VQ\_RECONSTRUCTION baselines, trajectory-level paired bootstrap, and
+token-change audits, we isolate four failure sources: (i) copy collapse hidden by aggregate
+image metrics, (ii) no clear motion gain from denser history or gated latent dynamics,
+(iii) overfitting that satisfies token or format losses without physical capability, and
+(iv) data and interface pitfalls including future-action leakage, absent mechanism labels,
+VQ vocabulary truncation, and missing per-frame EOI accounting. On the paired Dominoes
+development set, dense versus sparse history changes motion LPIPS by $-0.00099$ (95\% CI
+$[-0.00261, 0.00054]$), while models copy 98--99\% of last-frame tokens and change only
+0.125--0.438 tokens across horizons versus 137.56 tokens in ground truth. We provide an
+evidence-gated diagnostic protocol and a reproducible three-body (FDM/IDM/PAM) trajectory
+framework with canonical prompts, split guards, reward/reference separation, and closed-loop
+rollout evaluation. The framework passes 54 unit tests and a real-model smoke test, but we do
+not claim a trained three-body gain; we specify the experiments required to support one.
+\end{abstract}
+
+\section{Introduction}
+
+World models that predict future observations under actions are a central component of
+planning and physical reasoning. Learning them typically requires action-labeled trajectories,
+which are expensive or unavailable in video. SWIRL~\citep{qiu2026swirl} addresses this by
+treating actions as latent variables and alternating between a forward world model (FWM)
+$P_\theta(Y \mid X, Z)$ and an inverse dynamics model (IDM) $Q_\phi(Z \mid X, Y)$ with
+reciprocal log-likelihood rewards optimized by GRPO. It reports gains on AURORA-Bench,
+ByteMorph, WorldPredictionBench, and StableToolBench.
+
+Extending the recipe to multi-step physical interaction video raises problems that are not
+settled by single-step or language-conditioned success. Observations are high-dimensional VQ
+token sequences; the scene is mostly static; the latent action has many confounders; and
+free-running generation compounds errors over frames. A model can obtain low teacher-forced
+cross-entropy by learning a strong copy prior while failing to produce the very motion that
+motivates a world model. Aggregate PSNR, SSIM, LPIPS, token validity, or a low training loss can
+all hide this failure.
+
+This paper asks a narrower, evidence-first question: \emph{when a latent-action visual world
+model is trained on multi-step physical interaction scenes, what can we actually conclude from
+its losses and generations, and which failures must be ruled out before claiming physical
+dynamics?} We study this question with controlled diagnostics on Dominoes and MOVi-A, using
+trajectory-isolated splits, copy baselines with the same codec path, token-change audits, and
+paired confidence intervals. We then translate the lessons into a reproducible three-body
+trajectory framework.
+
+Our contributions are:
+\begin{enumerate}
+\item \textbf{A diagnostic protocol that separates fitting from behavior.} We pair
+teacher-forced CE with free-running rollouts, RAW\_COPY and VQ\_COPY controls, trajectory-level
+paired bootstrap, and token-level source/target/horizon audits. On Dominoes, this exposes copy
+collapse that aggregate image metrics conceal.
+\item \textbf{Controlled negative evidence on history and latent-dynamics modules.} Denser
+historical frames and a gated latent-dynamics module do not yield a clear motion gain over
+their paired baselines; both remain worse than source-copy on motion LPIPS in the tested
+development setting.
+\item \textbf{An audit of supervision and interface failure modes.} We document split merging
+and future-action label leakage, the near-absence of known mechanism labels, the gap between
+weak-reference IDM ranking and independent physical accuracy, a prefix-conditioning failure in
+a MOVi-A pilot, and two implementation pitfalls: shrinking the 264,192-row VQ vocabulary to the
+256,000-token text tokenizer, and omitting per-frame end-of-image accounting.
+\item \textbf{A reproducible three-body schema and evaluation interface.} We specify canonical
+window/task definitions (FDM, IDM, PAM), prompt and label invariants, split guards, explicit
+reward-versus-reference checkpoints, action-conditioned FDM reward for PAM, and a PAM-to-FDM
+rollout evaluator. The implementation passes 54 unit tests and a real-model smoke test;
+trained three-body results remain pending.
+\end{enumerate}
+
+We deliberately frame this version as a diagnostic and framework paper. Our evidence supports
+negative and mechanistic claims; it does not support a claim that three-body mutual training
+improves physical prediction. Section~\ref{sec:gates} lists the gates that such a claim would
+need to pass.
+
+\section{Related Work}
+
+\textbf{Latent-action world models.} SWIRL~\citep{qiu2026swirl} alternates FWM and IDM updates
+using the frozen opposite model as a reward. Its FWM phase maximizes a variational lower bound
+on the conditional mutual information between latent actions and generated futures; its IDM
+phase maximizes an ELBO over latent actions. Both are optimized with GRPO. We study the
+multi-step physical-video extension of this recipe rather than re-evaluating the original
+benchmarks.
+
+\textbf{Identifiability of latent actions and dynamics.}
+\citet{lachapelle2025identifiability} formalizes desiderata for latent action policies
+(determinism, disentanglement, informativeness) and proves identifiability under continuity,
+injectivity, and support assumptions for an entropy-regularized objective.
+\citet{zhang2026controlled} gives representation and transition identifiability conditions for
+controlled latent world models and characterizes prediction margins in terms of conditional
+action excitation. Our empirical failures are consistent with these concerns: when action
+effects are weak, confounded, or not present in the training signal, a low prediction loss can
+coexist with an unidentifiable or degenerate latent action.
+
+\textbf{Latent-action and inverse-dynamics world models.}
+\citet{garrido2026wild} study learning latent action world models from in-the-wild videos.
+\citet{chen2026atm} argue that accurate latent prediction can still fail at planning because
+predicted transitions become self-decodable without matching real transition structure, and
+propose an action-consistency transfer diagnostic. \citet{vlm2026idp} report an
+inverse-dynamics-versus-forward-dynamics asymmetry for VLMs: captioning transitions is easier
+than generating future frames, and IDP can be used to annotate or verify FDP; they also observe
+source-copy behavior under low temperature or ambiguous instructions. Our experiments exhibit a
+related asymmetry: IDM format fit and token-level CE can improve while the forward generator
+remains a copy model. \citet{sandilya2026identifiable} study identifiability from pretrained
+diffusion representations, complementing the latent-action identifiability line.
+
+\textbf{Physical interaction datasets.} We use the NVIDIA
+PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes Dominoes videos and MOVi-A. The
+Dominoes data provide RGB video and physical-simulation fields; our main results use only RGB
+and time information, with future frames as supervision. The physical labels are not reliable
+training targets in our pipeline because more than 99\% of mechanism labels are \texttt{unknown}
+(Section~\ref{sec:supervision}).
+
+\section{Problem Formulation}
+
+Let a trajectory be a sequence of observations and actions. A transition is
+\begin{equation}
+T_i = (O_i, A_i, O_{i+1}),
+\end{equation}
+where $A_i$ is the action taking $O_i$ to $O_{i+1}$. A window with $C$ past transitions and
+$N$ future transitions starts at $s$ and contains observations
+$O_s,\ldots,O_{s+C+N}$ ($C+N+1$ frames) and actions $A_s,\ldots,A_{s+C+N-1}$ ($C+N$ actions).
+The past observations are $O_s,\ldots,O_{s+C}$ and past actions are
+$A_s,\ldots,A_{s+C-1}$; the future observations are $O_{s+C+1},\ldots,O_{s+C+N}$ and future
+actions are $A_{s+C},\ldots,A_{s+C+N-1}$.
+
+We define three roles:
+\begin{align}
+\text{FDM}:&\ (O_s,\ldots,O_{s+C}, A_s,\ldots,A_{s+C-1}, A_{s+C},\ldots,A_{s+C+N-1})
+  \rightarrow O_{s+C+1},\ldots,O_{s+C+N},\\
+\text{IDM}:&\ (O_s,\ldots,O_{s+C+N})
+  \rightarrow A_{s+C},\ldots,A_{s+C+N-1},\\
+\text{PAM}:&\ (A_s,\ldots,A_{s+C-1})
+  \rightarrow A_{s+C},\ldots,A_{s+C+N-1}.
+\end{align}
+The FDM receives the future action plan and predicts future observations. The IDM maps the
+entire observation window to future actions. The PAM maps action history to a future action
+plan. Without a future action plan, multi-frame FDM prediction is underdetermined; therefore
+PAM's output is a prior, not evidence of a learned physical law. All three tasks share the same
+\texttt{transition\_id}, \texttt{run\_id}, \texttt{split}, and window boundaries. Windows
+cannot cross splits, and future frames must start at $O_{s+C+1}$ rather than repeat a context
+frame.
+
+For SFT, FDM labels are future image tokens with one \texttt{<eoi>} per frame; IDM and PAM
+labels are action tokens with an EOS terminator. Prompt and boundary tokens are masked. For
+reciprocal training, the policy reward must come from a frozen model distinct from the policy,
+and the KL reference must be resolved separately from the reward model. We make
+\texttt{allow\_self\_reward} explicit so that legacy scripts cannot silently use the same model
+as policy and reward.
+
+\section{Diagnostic Protocol}
+
+\subsection{Data and splits}
+
+Our main Dominoes experiments use trajectory-isolated splits. In the finalized SFT audit, the
+dataset contains 6,336 train trajectories (50,688 single-step frame pairs), 792 validation
+trajectories (6,336 pairs), and 1,651 test trajectories (13,208 pairs). Frame pairs are 0.5\,s
+apart at 30\,FPS; the primary temporal experiments use 3 historical frames and 2 future frames.
+Early pilot experiments used 256 train / 32 val / 16 dev trajectories and 2,048 training
+window exposures with a single training seed. The development split was reused during method
+development and is not a blind test set. The final ID/OOD test split was left untouched.
+
+The MOVi-A diagnostic uses a fixed 8-train / 2-tuning-val scene window at 12\,FPS, with VQ
+image tokens and 8 optimizer steps per group. It is an engineering and content-gate check, not
+a generalization experiment.
+
+\subsection{Baselines and metrics}
+
+Pixel metrics alone can reward copying the last input. We therefore report:
+\begin{itemize}
+\item \textbf{RAW\_COPY}: copy the last input RGB frame;
+\item \textbf{VQ\_COPY}: copy the last input VQ tokens and decode them, matching the model's
+codec path;
+\item \textbf{GT\_VQ\_RECONSTRUCTION}: encode and decode the true future frame, measuring codec
+loss;
+\item global PSNR/SSIM/LPIPS and motion PSNR/SSIM/LPIPS on a fixed RGB-change mask derived from
+the last input and the true future frame, plus background LPIPS;
+\item token audits: source agreement with the last input, agreement with the target, predicted
+horizon change tokens, and ground-truth horizon change tokens.
+\end{itemize}
+
+Image metrics average the two future horizons per trajectory before aggregation. Paired
+bootstrap uses 2,000 resamples at the trajectory/scene level and stratifies ID/OOD when
+specified. The final results use one training seed; generation seeds are fixed and are not
+treated as training-seed variance. Valid-image, blank/corrupt, and collapse-screen rates are
+reported only as integrity checks, not as evidence of physical correctness.
+
+\subsection{Gates}
+
+For a learned predictor, a motion claim requires that it beat VQ\_COPY on the motion metric with
+a paired 95\% CI excluding zero, while not being explained by source copying. A physical claim
+additionally requires a reliable state/object/contact evaluation; token loss, JSON validity, or
+low global error cannot substitute. A three-body method claim requires multi-seed held-out
+improvements over paired ablations (Section~\ref{sec:gates}).
+
+\section{Empirical Findings}
+
+\subsection{Falling teacher-forced loss can hide copy collapse}
+
+In an eight-trajectory overfit diagnostic, the gated model's teacher-forced global CE fell from
+0.83111 to 0.00686 and motion CE from 3.76637 to 0.02577. Yet on validation, global CE rose from
+1.15315 to 1.92908 and motion CE from 4.49580 to 6.92440; validation generated motion LPIPS
+barely moved (0.51694 to 0.51611). On the training trajectories, generated motion LPIPS improved
+from 0.38863 to 0.14135, but token agreement with the input rose to 94.946\% on validation.
+
+The larger paired Dominoes experiment shows the same pattern. Sparse and dense-history models
+both achieve valid images and reduce teacher-forced loss, but generate only 0.125 and 0.4375
+changed tokens between the two predicted horizons, compared with 137.5625 in the ground truth.
+Their output agrees with the last input on 98.97\% and 98.23\% of tokens, respectively.
+Aggregate global LPIPS (0.1631 and 0.1627) is roughly at the codec-copy level (0.1630), while raw
+copying is much better globally (0.0197). This is a copy-collapse regime, not evidence of
+predicted motion.
+
+\subsection{More history and gated latent dynamics do not produce a clear motion gain}
+
+Table~\ref{tab:sparse-dense} reports the paired sparse/dense comparison on the reused
+development set. Denser history changes global LPIPS by $-0.00034$ (95\% CI
+$[-0.00098, 0.00034]$) and motion LPIPS by $-0.00099$ (95\% CI $[-0.00261, 0.00054]$); motion
+SSIM slightly decreases ($-0.00201$, 95\% CI $[-0.00403, -0.00045]$). Neither model beats
+RAW\_COPY or even VQ\_COPY on motion LPIPS in a way that supports a motion-prediction claim.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Dominoes sparse/dense paired test (single training seed; reused dev split; horizons
+averaged per scene).}
+\label{tab:sparse-dense}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Method & G-PSNR$\uparrow$ & G-SSIM$\uparrow$ & G-LPIPS$\downarrow$ & M-PSNR$\uparrow$ & M-SSIM$\uparrow$ & M-LPIPS$\downarrow$ & Bg-LPIPS$\downarrow$ \\
+\midrule
+SPARSE       & 22.7215 & 0.5537 & 0.1631 & 10.9961 & 0.1872 & 0.3033 & 0.1603 \\
+DENSE        & 22.7254 & 0.5535 & 0.1627 & 11.0054 & 0.1852 & 0.3024 & 0.1600 \\
+RAW\_COPY    & 34.4926 & 0.9788 & 0.0197 & 11.1295 & 0.2242 & 0.2390 & 0.0160 \\
+VQ\_COPY     & 22.7156 & 0.5532 & 0.1630 & 11.0117 & 0.1871 & 0.3046 & 0.1602 \\
+GT\_VQ\_REC. & 23.7878 & 0.5634 & 0.1514 & 18.9564 & 0.6117 & 0.1308 & 0.1516 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Gated latent-dynamics pilot on 16 development trajectories (single seed).}
+\label{tab:gated}
+\begin{tabular}{lrrrr}
+\toprule
+Group & Global LPIPS$\downarrow$ & Motion LPIPS$\downarrow$ & Motion SSIM$\uparrow$ & Bg LPIPS$\downarrow$ \\
+\midrule
+B-SEQ        & 0.1913 & 0.4168 & 0.1359 & 0.1757 \\
+G-BASE       & 0.1912 & 0.4168 & 0.1359 & 0.1757 \\
+G-DYN        & 0.1912 & 0.4168 & 0.1359 & 0.1757 \\
+SOURCE-COPY  & 0.0738 & 0.3716 & 0.1863 & 0.0535 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig1_copy_collapse.pdf}
+\caption{Dominoes paired development audit (single training seed). (a) Motion LPIPS for
+sparse/dense history and copy controls. (b) Predicted horizon change is near zero relative to
+the ground-truth target change, while source agreement remains 98--99\%.}
+\label{fig:copy-collapse}
+\end{figure}
+
+In the gated pilot (Table~\ref{tab:gated}), G-DYN versus B-SEQ changes motion LPIPS by
+$-2.76\times 10^{-5}$ (95\% CI $[-1.57\times 10^{-4}, 1.04\times 10^{-4}]$) and G-DYN versus
+G-BASE by $+3.17\times 10^{-5}$ (95\% CI $[-6.67\times 10^{-5}, 1.40\times 10^{-4}]$). Both
+latent-dynamics variants remain substantially worse than source-copy on motion LPIPS
+(\begin{figure}[t]
+\centering
+\includegraphics[width=0.60\linewidth]{figures/fig3_gated_pilot.pdf}
+\caption{Gated latent-dynamics pilot: all learned groups remain close to the sequence baseline
+and worse than source-copy on motion LPIPS. From E2; 16 development trajectories, single seed.}
+\label{fig:gated}
+\end{figure}
+
+G-DYN $-$ SOURCE-COPY $= +0.04516$, 95\% CI $[+0.03201, +0.05835]$). Thus a latent state or
+dynamics prior alone, with only RGB-derived visual-state supervision, is insufficient in this
+setting.
+
+\subsection{Small-sample fit and format accuracy do not establish physical capability}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/fig2_overfit_dissociation.pdf}
+\caption{Eight-trajectory overfit diagnosis: teacher-forced CE drops on train and rises on
+validation, while generated motion LPIPS barely changes on validation. From E3 in the
+evidence ledger; single seed.}
+\label{fig:overfit}
+\end{figure}
+
+The FDM 32-sample diagnostic reduces fixed-train token loss from 1.255 to 0.939 after 200 steps
+and to 0.055 after 300 more steps, a 95.6\% reduction from the base model. However, validation
+loss is 1.855 and the fixed four-trajectory test loss is 1.687, worse than the 1.227 baseline.
+Qualitative inspection still shows object-position and identity errors.
+
+The IDM diagnostic shows a parallel dissociation. Starting from 28.1\% JSON exact match and
+71.9\% invalid format on 32 samples, continued training reaches 100\% exact match and 0\%
+invalid format with a train token loss of $1.55\times 10^{-5}$. But all 32 labels are
+\texttt{unknown}; mechanism accuracy, intervention F1, direction, and target accuracy are
+undefined (\texttt{null}). In the full Dominoes audit, 50,261 of 50,688 train frame pairs
+(99.16\%) have unknown mechanism labels. Format overfitting therefore passes while physical
+supervision and capability do not.
+
+In a separate 128-trajectory paired dev test, the M1 method performs worse than B1 on motion
+LPIPS (M1 $-$ B1 $= +0.04965$, 95\% CI $[+0.03722, +0.06390]$), while source-copy has lower
+motion LPIPS than both. The preregistered gate fails and no pilot is authorized.
+
+\subsection{Conditioning sensitivity is not correct conditioning}
+
+Interventions show that the models react to input changes, but they also expose how weak and
+unreliable that conditioning is. On two validation trajectories, reversing history changes
+1,528 of 4,096 tokens, but repeating the last frame changes only 42 tokens; turning a gate off
+changes only 2 tokens in the attribution audit. In the sparse/dense model audit, swapping older
+frames changes 67--82 tokens and repeating the last frame changes 42--103 tokens. These are
+small diagnostic samples, not dev performance, but they show why an intervention effect cannot
+be reported as correct use of history.
+
+The MOVi-A prefix smoke illustrates a conditioning failure: in scene 3017, the physics-prefix
+groups lose objects, removing the prefix restores them, and adding the prefix to the
+sequence-only baseline makes objects disappear. The engineering pipeline completes, but the
+content gate fails; no learned-motion claim is made.
+
+\subsection{Weak supervision for IDM and PAM}
+\label{sec:supervision}
+
+A first visual-point IDM defines 160 tracks over 32 train and 8 validation scenes; 272 of 320
+point-time entries have tracking support and 48 are unknown. After 128 updates, posterior CE
+falls from 2.159 to 0.302 and causal CE from 2.012 to 0.282, but weak-reference ranking
+accuracy reaches only 0.55 for both interfaces, and independent physical accuracy is
+\texttt{null}. The representation is explicitly not object identity, pose, contact, or world
+dynamics.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\linewidth]{figures/fig4_pam_ranking.pdf}
+\caption{PAM ranking repair: perfect fit-set separation does not transfer to train holdout,
+validation, or development splits. From E6; weak RGB-change proxy, not physical accuracy.}
+\label{fig:pam-ranking}
+\end{figure}
+
+The PAM ranking repair illustrates a related overfitting risk: ranking true motion over copying
+reaches 118/118 on the fit set but only 14/28 on the train holdout, 17/30 on validation, and
+7/11 on development. This is not a basis for a physical reward or GRPO run.
+
+\section{A Reproducible Three-Body Framework}
+
+The diagnostic findings motivate a framework with explicit invariants rather than silent
+fallbacks. The implementation in this repository has three parts.
+
+\textbf{Canonical data and prompts.} \texttt{src/data/trajectory\_windows.py} builds contiguous
+windows from one split with a shared \texttt{transition\_id}.
+\texttt{src/data/trajectory\_prompts.py} renders FDM, IDM, and PAM prompts and appends one
+\texttt{<eoi>} per future frame. \texttt{scripts/build\_trajectory\_data.py} and
+\texttt{scripts/build\_sft\_data.py} use the same convention. A split guard rejects
+\texttt{id\_test}/\texttt{ood\_test} paths during training. The real-data smoke builds 8 windows
+from 2 runs; \texttt{future\_image\_ids} has length $2050 = 2 \times 1025$ and the FDM SFT
+labels include the per-frame \texttt{<eoi>}.
+
+\textbf{Explicit reward and reference resolution.} \texttt{src/grpo/checkpoints.py} resolves
+the policy, reward, and reference checkpoints explicitly. \texttt{src/grpo/fdm\_reward.py}
+implements an action-conditioned FDM reward that scores a PAM-generated action plan against the
+true future frames; \texttt{src/grpo/pam\_module.py} keeps true-prior and generated-action
+scoring distinct. The standalone GRPO entrypoints and the three-body scheduler resolve separate
+reward and reference models, and legacy scripts set \texttt{--allow\_self\_reward True}
+explicitly if they rely on the old behavior. This is an engineering precondition for a valid
+reciprocal signal, not evidence that the signal is informative.
+
+\textbf{Token accounting and rollout evaluation.} \texttt{src/grpo/logits.py} uses a stateful
+\texttt{FrameEoiLogitsProcessor} so the image-token constraint and \texttt{<eoi>} are applied at
+the correct step. \texttt{src/utils.py::ensure\_token\_embeddings} only grows the embedding
+matrix: Liquid-7B has a 264,192-row model vocabulary while the text tokenizer has 256,000
+tokens; shrinking the matrix removed VQ image rows and caused a CUDA index failure.
+\texttt{scripts/evaluate\_trajectory.py} and \texttt{src/inference/trajectory\_rollout.py}
+evaluate token metrics and a closed-loop PAM-to-FDM rollout, with optional VQ-decoded PSNR/SSIM.
+The current suite passes 54 tests and a real-model FDM smoke generation. An untrained PAM emits
+an empty plan, so action metrics are zero; this is model behavior, not a script exception.
+
+We emphasize the boundary: the framework is code- and smoke-validated, not scientifically
+validated as a three-body learner. No trained PAM or three-body checkpoint is available in the
+tested artifact location.
+
+\section{What Would Count as Positive Evidence}
+\label{sec:gates}
+
+A method claim for three-body mutual training should clear the following gates:
+\begin{enumerate}
+\item \textbf{Reward validity.} On held-out transitions, the action-conditioned FDM reward scores
+the true action plan above copy/no-op and shuffled plans, with nonzero batch variance and with
+reward and reference models explicitly separated.
+\item \textbf{Closed-loop behavior.} PAM-to-FDM rollouts improve action and image metrics over
+matched static-plan and true-plan controls with trajectory-level confidence intervals.
+\item \textbf{Ablation separation.} Full three-body training beats FDM-only, IDM-only, two-body,
+and no-PAM-reward variants on the same held-out split with frozen hyperparameters.
+\item \textbf{Multi-seed stability.} At least three training seeds show the same direction, and
+the final test split is never used for model selection.
+\item \textbf{Physical metrics.} Where physical-state labels are available, object identity,
+motion direction, contact order, and final configuration are evaluated; token loss and format
+validity are not counted as physical accuracy.
+\end{enumerate}
+Until these gates pass, a paper should report negative/diagnostic results and an implementation
+framework, not an improved world model.
+
+\section{Limitations}
+
+\begin{itemize}
+\item The diagnostic results use one training seed and a reused development split. Null findings
+are evidence about the tested pipelines, not a universal impossibility result.
+\item The main experiments use Dominoes videos with $512\times512$ padded frames and a
+1,024-token VQ representation. Copy collapse may be stronger in low-motion scenes and under
+token-level reconstruction losses; other representations or action-rich datasets could behave
+differently.
+\item The physical supervision audit finds unknown mechanism labels for more than 99\% of frame
+pairs. We therefore cannot report mechanism accuracy for those samples, and we do not substitute
+weak RGB-change proxies for physical labels.
+\item The three-body framework has passed unit tests and smoke runs but has not been trained to
+convergence, has no trained PAM checkpoint, and has no multi-seed ablations.
+\item Some later shared experiment directories from October/November were not readable by the
+account used for this draft. Their results are excluded rather than reconstructed from memory.
+\item Compute was shared and strictly bounded; full 7B models and multi-seed sweeps remain
+future work.
+\end{itemize}
+
+\section{Conclusion}
+
+In multi-step physical interaction scenes, a falling teacher-forced loss is not enough to
+establish a latent-action world model. Our controls show copy collapse behind attractive
+aggregate metrics, no clear motion gain from denser history or gated latent dynamics, and
+overfitting of losses and formats without physical capability. We contribute a diagnostic
+protocol that exposes these failures and a reproducible three-body schema with explicit
+invariants for future work. The next contribution must be empirical: a trained, multi-seed,
+held-out three-body system that clears the reward, ablation, and physical-metric gates above.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\appendix
+\section{Reproducibility Commands and Artifacts}
+
+Planned commands (do not run against the final test split except for frozen final evaluation):
+
+\begin{verbatim}
+cd /villa/huangyt24-srt/swirl-with-pam
+source /villa/huangyt24-srt/miniconda3/etc/profile.d/conda.sh
+conda activate swirl
+python -m pytest tests/ -q
+python -m py_compile src/grpo/*.py src/grpo_idp/*.py scripts/*.py
+bash -n scripts/train_trajectory.sh
+python scripts/build_trajectory_data.py --help
+python scripts/evaluate_trajectory.py --help
+python scripts/rollout_trajectory.py --help
+\end{verbatim}
+
+Real smoke used \texttt{Liquid\_V1\_7B}, two runs, eight windows, and the FDM teacher-forced
+mode: 2,048 generated image tokens and image-token accuracy 0.03857421875. The artifact paths
+and limitations are in \texttt{docs/PAPER/EVIDENCE\_LEDGER.md}; the paper's claims should be
+updated only from scripts that write machine-readable JSON/CSV under a dated run directory.
+
+\section{Claim-to-Evidence Summary}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{p{0.30\linewidth}p{0.36\linewidth}p{0.26\linewidth}}
+\toprule
+Claim & Evidence & Scope / caveat \\
+\midrule
+Loss does not imply rollout motion & E3/E4 CE drops; validation worsens; E1 token change 0.125--0.438 vs 137.56 & Dominoes; one seed; reused dev \\
+History/gating no clear gain & E1/E2 paired CIs cross zero; source-copy better on motion LPIPS & Tested on 16 dev trajectories \\
+Small-sample fit is not physical skill & E4 FDM validation/test worse; IDM 100\% format with unknown labels & 32-sample diagnostics; 99.16\% labels unknown \\
+Interface failures matter & E4 leakage/splits; E7 prefix failure; E8 vocab/EOI & Concrete to this codebase and artifacts \\
+Three-body framework & E8 54 tests and real smoke; P1--P7 pending & No trained gain claimed \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

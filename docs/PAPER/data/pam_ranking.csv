@@ -1,0 +1,5 @@
+split,true_motion_over_copy_rate,n_positive,n_total
+fit,1.0,118,118
+train_holdout,0.5,14,28
+val,0.5666666666666667,17,30
+dev,0.6363636363636364,7,11
