@@ -1,23 +1,36 @@
-\documentclass[11pt]{article}
+\documentclass{article}
+
+% Official NeurIPS 2026 style, Evaluations & Datasets track, arXiv preprint mode.
+% Source: https://media.neurips.cc/Conferences/NeurIPS2026/Formatting_Instructions_For_NeurIPS_2026.zip
+\PassOptionsToPackage{numbers, compress}{natbib}
+\usepackage[eandd,preprint]{neurips_2026}
+
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{lmodern}
-\usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{microtype}
 \usepackage{xcolor}
-\usepackage[numbers,sort&compress]{natbib}
 \usepackage[hidelinks]{hyperref}
+\usepackage{url}
 
-% Draft note: this is an arXiv-style working manuscript. Switch to the venue style
-% file and complete the author block before submission.
+% Draft note: this is an arXiv preprint manuscript. Complete the author block
+% before submission and switch the style option if the target venue changes.
 \newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
 
 \title{Beyond Falling Loss: Diagnosing Copy Collapse and Interface Failures in Latent-Action Visual World Models}
-\author{Anonymous draft\thanks{Author list to be finalized before submission.}}
-\date{December 2026}
+\author{%
+  Author One \\
+  Affiliation \\
+  Address \\
+  \texttt{email@example.com} \\
+  \And
+  Author Two \\
+  Affiliation \\
+  Address \\
+  \texttt{email@example.com} \\
+}
 
 \begin{document}
 \maketitle
@@ -246,6 +259,7 @@ RAW\_COPY or even VQ\_COPY on motion LPIPS in a way that supports a motion-predi
 \begin{table}[t]
 \centering
 \small
+\setlength{\tabcolsep}{3pt}
 \caption{Dominoes sparse/dense paired test (single training seed; reused dev split; horizons
 averaged per scene).}
 \label{tab:sparse-dense}
@@ -288,11 +302,7 @@ the ground-truth target change, while source agreement remains 98--99\%.}
 \label{fig:copy-collapse}
 \end{figure}
 
-In the gated pilot (Table~\ref{tab:gated}), G-DYN versus B-SEQ changes motion LPIPS by
-$-2.76\times 10^{-5}$ (95\% CI $[-1.57\times 10^{-4}, 1.04\times 10^{-4}]$) and G-DYN versus
-G-BASE by $+3.17\times 10^{-5}$ (95\% CI $[-6.67\times 10^{-5}, 1.40\times 10^{-4}]$). Both
-latent-dynamics variants remain substantially worse than source-copy on motion LPIPS
-(\begin{figure}[t]
+\begin{figure}[t]
 \centering
 \includegraphics[width=0.60\linewidth]{figures/fig3_gated_pilot.pdf}
 \caption{Gated latent-dynamics pilot: all learned groups remain close to the sequence baseline
@@ -300,7 +310,11 @@ and worse than source-copy on motion LPIPS. From E2; 16 development trajectories
 \label{fig:gated}
 \end{figure}
 
-G-DYN $-$ SOURCE-COPY $= +0.04516$, 95\% CI $[+0.03201, +0.05835]$). Thus a latent state or
+In the gated pilot (Table~\ref{tab:gated}), G-DYN versus B-SEQ changes motion LPIPS by
+$-2.76\times 10^{-5}$ (95\% CI $[-1.57\times 10^{-4}, 1.04\times 10^{-4}]$) and G-DYN versus
+G-BASE by $+3.17\times 10^{-5}$ (95\% CI $[-6.67\times 10^{-5}, 1.40\times 10^{-4}]$). Both
+latent-dynamics variants remain substantially worse than source-copy on motion LPIPS
+(G-DYN $-$ SOURCE-COPY $= +0.04516$, 95\% CI $[+0.03201, +0.05835]$). Thus a latent state or
 dynamics prior alone, with only RGB-derived visual-state supervision, is insufficient in this
 setting.
 
@@ -487,7 +501,8 @@ updated only from scripts that write machine-readable JSON/CSV under a dated run
 \begin{table}[h]
 \centering
 \small
-\begin{tabular}{p{0.30\linewidth}p{0.36\linewidth}p{0.26\linewidth}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{p{0.29\linewidth}p{0.35\linewidth}p{0.26\linewidth}}
 \toprule
 Claim & Evidence & Scope / caveat \\
 \midrule
