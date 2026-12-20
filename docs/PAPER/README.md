@@ -10,8 +10,11 @@ Start here when resuming the paper work.
   not make.
 - `EXECUTION_PLAN.md` — G0–G4 evidence gates and the 7-wake schedule.
 - `PAPER_DRAFT.md` — readable full draft.
-- `main.tex` + `refs.bib` — arXiv/NeurIPS-style LaTeX draft (no LaTeX compiler in current
-  environment; `.tex` structure/braces were checked with a lightweight parser).
+- `main.tex` + `refs.bib` + `neurips_2026.sty` — LaTeX draft using the official NeurIPS 2026
+  style (`eandd,preprint` options), with the official style file vendored for reproducibility.
+  Source: `https://media.neurips.cc/Conferences/NeurIPS2026/Formatting_Instructions_For_NeurIPS_2026.zip`.
+- `main.pdf` — 9-page compiled preprint (Tectonic 0.17.0); no undefined references or citations.
+  Only harmless underfull-hbox warnings remain from long code paths and narrow table columns.
 - `data/*.csv`, `make_figures.py`, `figures/` — local-only figure inputs/script/outputs. The
   script reads only `docs/PAPER/data/`, never shared experiment directories.
 - `../LONG_HORIZON_PLAN.md` — engineering progress log and code/smoke status.

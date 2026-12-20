@@ -205,6 +205,12 @@ python -m pytest tests/ -q
 
 按时间追加，最新在上。
 
+### 2026-12-20
+
+- 将 `docs/PAPER/main.tex` 迁移到官方 NeurIPS 2026 style（`neurips_2026.sty`，`eandd,preprint`）；`preprint` 模式明确支持 arXiv 预印本，避免声称已被接收。已审阅 ICLR 2027 style，选择当前论文目标更匹配的 NeurIPS 2026 preprint 模式，样式文件已 vendored 留档。
+- 修复 LaTeX 初稿中嵌套在段落内的 figure 环境（会阻断编译），并收窄两个超宽表格的列间距；当前由 Tectonic 0.17.0 编译为 9 页 `docs/PAPER/main.pdf`，无 undefined reference/citation、无 overfull hbox，仅剩少量 underfull hbox 排版警告。
+- 下一步仍是把论文正文与图/表逐项对照证据台账，并补充可公开复现实验；不改写或推断无权限的 10/11 月结果。
+
 ### 2026-12-19
 
 - 完成现有可读实验证据盘点：可读共享报告覆盖 2026-07-24 至 2026-09-28、可读输出覆盖至 2026-09-26；2026-10/11 的部分共享目录（`dynamic_latent_v2_*`、`final_summary_20261103_zh`、`domino_motion_showcase_20261103`）及部分报告无读取权限，未将其内容写入论文或推断结果。
