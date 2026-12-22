@@ -1,0 +1,27 @@
+{
+  "version": "1.0.0",
+  "seed": 42,
+  "calibration_runs": 64,
+  "review_samples": 120,
+  "thresholds": {
+    "static_speed": {"value": 0.01, "unit": "m/s", "description": "Conservative rest envelope; run-0 state speed p90=0.00761 m/s; validate on fixed train sample."},
+    "motion_speed": {"value": 0.02, "unit": "m/s", "description": "Motion onset above rest envelope, with displacement or tilt evidence."},
+    "static_displacement": {"value": 0.001, "unit": "m", "description": "Maximum excursion across interval, 1 mm versus 50 mm domino height."},
+    "static_angle": {"value": 2.0, "unit": "degree", "description": "Maximum quaternion excursion for rest."},
+    "upright_tilt": {"value": 10.0, "unit": "degree", "description": "Upright envelope above initial quaternion numerical noise (<0.001 degree in run 0)."},
+    "fallen_tilt": {"value": 65.0, "unit": "degree", "description": "Strong departure from vertical; operational state, not contact truth."},
+    "topple_change": {"value": 10.0, "unit": "degree", "description": "Minimum tilt increase to call toppling."},
+    "settling_angular_speed": {"value": 10.0, "unit": "degree/s", "description": "End-window quaternion speed limit for settling."},
+    "contact_margin": {"value": 0.002, "unit": "m", "description": "2 mm geometric uncertainty margin; candidate only, never ground truth."},
+    "approach_distance": {"value": 0.04, "unit": "m", "description": "Surface gap within one trigger-ball radius for approach stage."},
+    "approach_change": {"value": 0.005, "unit": "m", "description": "Minimum gap closure to distinguish approach from jitter."},
+    "mapping_position": {"value": 0.001, "unit": "m", "description": "Validate initial domino COM against USD translation; floor recovery requires unique match."},
+    "mapping_angle": {"value": 1.0, "unit": "degree", "description": "Validate quaternion order and camera rotation against USD domino orientations."},
+    "quaternion_norm_error": {"value": 0.001, "unit": "dimensionless", "description": "Reject invalid quaternion data before normalization."},
+    "high_confidence": {"value": 0.9, "unit": "score", "description": "Rule confidence, uncalibrated; inferred contact mechanisms capped below this."},
+    "state_confidence": {"value": 0.95, "unit": "score", "description": "Direct kinematic state rule, not a calibrated probability."},
+    "contact_confidence": {"value": 0.65, "unit": "score", "description": "Geometric/time inference without contact logs; excluded from first SFT."},
+    "ground_confidence": {"value": 0.99, "unit": "score", "description": "Unique static origin and identity quaternion match to USD Floor; inferred identity."},
+    "minimum_class_support": {"value": 30, "unit": "transitions", "description": "Minimum train support per known event for next-stage consideration."}
+  }
+}

@@ -27,7 +27,7 @@ smoke tests, but there is no trained PAM checkpoint and no completed three-body 
 | B. Method paper | Three-body mutual training with PAM improves multi-step physical prediction over paired baselines | NeurIPS/ICLR/CVPR main track | Not yet supportable; requires held-out multi-seed gains |
 | C. Hybrid | Diagnostic protocol + proposed three-body framework + preliminary engineering validation | arXiv now; extend to Track B only if experiments pass gates | Best current draft strategy |
 
-Recommendation: write Track C as an honest diagnostic/framework paper. Keep every unsupported
+Recommendation: write Track C as an honest method/protocol paper with explicitly pending empirical validation. Keep every unsupported
 method claim as a clearly marked pending experiment, not as a result. A main-track positive
 submission requires the missing PAM/three-body ablations and at least three training seeds.
 
@@ -144,4 +144,4 @@ Our adaptation:
 - `docs/PAPER/EVIDENCE_LEDGER.md` is the canonical evidence source.
 - `docs/PAPER/PAPER_DRAFT.md` and `docs/PAPER/main.tex` may only cite numbers present there.
 - Missing experiments are marked `PENDING`; never filled by extrapolation.
-- The story is explicitly a diagnostic/framework paper unless positive results clear the gates.
+- The story is explicitly a method/protocol paper with pending empirical claims unless positive results clear the gates.

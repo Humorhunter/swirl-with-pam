@@ -1,8 +1,7 @@
 # Execution plan and evidence gates
 
-This plan separates what can be written now from what requires new experiments. The
-diagnostic/framework paper can be completed from existing artifacts and code-level verification.
-Any positive-method claim requires the pending gates below.
+This plan separates what can be written now from what requires new experiments. The method-and-protocol paper can be completed from existing artifacts and code-level
+verification. Any positive-method claim requires the pending gates below.
 
 ## 0. Freeze rules
 
@@ -19,7 +18,7 @@ Any positive-method claim requires the pending gates below.
 
 ### G0. Reproducibility integrity (must pass before submission)
 
-- `pytest tests/ -q` passes (currently 54 passed).
+- `pytest tests/ -q` passes (currently 207 passed; see E9/E10 in `EVIDENCE_LEDGER.md`).
 - `python -m py_compile` on modified source/scripts passes.
 - `bash -n scripts/train_trajectory.sh` and CLI `--help` checks pass.
 - Data builder rejects non-contiguous windows and split conflicts; train/val/test isolation tests
@@ -59,7 +58,7 @@ Any positive-method claim requires the pending gates below.
 - At least 3 training seeds; report mean and trajectory-level 95% CI.
 - Freeze hyperparameters before test; report compute per run.
 - Gate: full three-body improves primary free-running metric over strongest paired ablation on
-  held-out test with CI excluding 0. Otherwise paper remains diagnostic/framework only.
+  held-out test with CI excluding 0. Otherwise the paper remains a method/protocol manuscript with explicitly pending empirical claims.
 
 ## 2. Hourly-wake plan (7 wakes total)
 

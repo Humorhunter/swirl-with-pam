@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:domino:physics:1",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "transition_id": {
+      "type": "string"
+    },
+    "frame_from": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "frame_to": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "split": {
+      "enum": [
+        "train",
+        "val",
+        "id_test",
+        "ood_test"
+      ]
+    },
+    "physical_context": {
+      "type": "object"
+    },
+    "event": {
+      "type": "object",
+      "properties": {
+        "mechanism": {
+          "enum": [
+            "static",
+            "ball_free_motion",
+            "ball_approaches_domino",
+            "ball_domino_contact",
+            "domino_toppling",
+            "domino_domino_propagation",
+            "multi_contact_propagation",
+            "settling",
+            "uncertain"
+          ]
+        },
+        "stage": {
+          "enum": [
+            "static",
+            "free_motion",
+            "approaching",
+            "candidate_contact",
+            "toppling",
+            "propagating",
+            "settling",
+            "uncertain"
+          ]
+        },
+        "source_object": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target_object": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "direction": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "mechanism",
+        "stage",
+        "source_object",
+        "target_object",
+        "direction",
+        "confidence",
+        "evidence"
+      ],
+      "additionalProperties": false
+    },
+    "external_intervention": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "none",
+            "release",
+            "external_impulse",
+            "external_force",
+            "unknown"
+          ]
+        },
+        "object": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "direction": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "magnitude": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "type",
+        "object",
+        "direction",
+        "magnitude",
+        "confidence"
+      ],
+      "additionalProperties": false
+    },
+    "baseline_action_text": {
+      "type": "string"
+    },
+    "structured_action_text": {
+      "type": "string"
+    },
+    "availability": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "enum": [
+              "observed_before_t",
+              "derived_from_current_state",
+              "derived_from_target_state",
+              "static_metadata",
+              "simulator_privileged"
+            ]
+          },
+          "allowed_as_idm_target": {
+            "type": "boolean"
+          },
+          "allowed_as_fdm_condition": {
+            "type": "boolean"
+          },
+          "allowed_only_for_evaluation": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "origin",
+          "allowed_as_idm_target",
+          "allowed_as_fdm_condition",
+          "allowed_only_for_evaluation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "measurements": {
+      "type": "object"
+    },
+    "high_confidence": {
+      "type": "boolean"
+    },
+    "missing_fields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "input": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "transition_id",
+    "frame_from",
+    "frame_to",
+    "split",
+    "physical_context",
+    "event",
+    "external_intervention",
+    "baseline_action_text",
+    "structured_action_text",
+    "availability",
+    "measurements",
+    "high_confidence",
+    "missing_fields",
+    "input"
+  ],
+  "additionalProperties": false
+}

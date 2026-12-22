@@ -35,6 +35,8 @@ from grpo.ref_model import RefModelProvider
 from grpo.reward_module import IDPRewardModule
 from grpo.pam_module import PAMRewardModule
 from grpo.fdm_reward import FDMActionRewardModule
+from experiment_pipeline.common import json_safe
+from experiment_pipeline.tracking import make_trainer_callback, tracker_from_env
 
 
 @dataclass
@@ -69,6 +71,7 @@ class ThreeBodyConfig:
         default=False,
         metadata={"help": "Resume each phase from the latest checkpoint in its output directory"},
     )
+    seed: int = field(default=42)
 
     # 路径
     fdm_checkpoint: Optional[str] = field(default=None)
@@ -514,33 +517,48 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
     if phase == "fdm":
         trainer_kwargs["gen_len"] = config.gen_len
 
-    trainer = trainer_cls(
-        model=model,
-        args=grpo_config,
-        train_dataset=full_dataset,
-        processing_class=tokenizer,
-        reward_funcs=reward_modules,
-        data_collator=data_collator,
-        **trainer_kwargs,
+    exp_tracker = tracker_from_env(
+        project="swirl-three-body",
+        run_name=f"{phase}_iter{tracker.iteration}",
+        log_dir=output_dir / "tracking",
+        job_type="train",
+        group=f"three_body_iter_{tracker.iteration}",
+        tags=["three_body", phase],
+        config=json_safe(vars(config)),
     )
+    try:
+        trainer = trainer_cls(
+            model=model,
+            args=grpo_config,
+            train_dataset=full_dataset,
+            processing_class=tokenizer,
+            reward_funcs=reward_modules,
+            data_collator=data_collator,
+            callbacks=[make_trainer_callback(exp_tracker)],
+            **trainer_kwargs,
+        )
 
-    if global_rank == 0:
-        tracker.log(f"Starting {phase.upper()} training for {config.steps_per_phase} steps")
+        if global_rank == 0:
+            tracker.log(f"Starting {phase.upper()} training for {config.steps_per_phase} steps")
 
-    trainer.train(
-        resume_from_checkpoint=config.resume_from_checkpoint or None
-    )
+        trainer.train(
+            resume_from_checkpoint=config.resume_from_checkpoint or None
+        )
 
-    # Save on every rank: HF/Accelerate handles the main-process write and
-    # waits for all ranks.  Returning a path on every rank avoids the old
-    # non-rank0 UnboundLocalError.
-    final_dir = output_dir / "final"
-    trainer.save_model(str(final_dir))
-    if global_rank == 0:
-        tokenizer.save_pretrained(str(final_dir))
-        tracker.log(f"Saved {phase.upper()} checkpoint to {final_dir}")
+        # Save on every rank: HF/Accelerate handles the main-process write and
+        # waits for all ranks.  Returning a path on every rank avoids the old
+        # non-rank0 UnboundLocalError.
+        final_dir = output_dir / "final"
+        trainer.save_model(str(final_dir))
+        if global_rank == 0:
+            tokenizer.save_pretrained(str(final_dir))
+            tracker.log(f"Saved {phase.upper()} checkpoint to {final_dir}")
+        exp_tracker.finish("success")
+    except Exception as exc:
+        exp_tracker.finish("failed", f"{type(exc).__name__}: {exc}")
+        raise
 
-    del trainer, model, ref_provider, reward_modules
+    del trainer, model, ref_provider, reward_modules, exp_tracker
     gc.collect()
     torch.cuda.empty_cache()
 
@@ -551,6 +569,8 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
 def main():
     parser = HfArgumentParser(ThreeBodyConfig)
     config = parser.parse_args_into_dataclasses()[0]
+    from transformers import set_seed
+    set_seed(config.seed)
 
     tracker = ProgressTracker()
 

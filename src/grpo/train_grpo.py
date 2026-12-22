@@ -18,6 +18,8 @@ from data.split_guard import assert_not_test_split_path
 from reward_module import IDPRewardModule
 from grpo.checkpoints import resolve_standalone_checkpoints
 from utils import ensure_token_embeddings
+from experiment_pipeline.common import json_safe
+from experiment_pipeline.tracking import make_trainer_callback, tracker_from_env
 
 _original_torch_save = torch.save
 def safe_torch_save(obj, f, *args, **kwargs):
@@ -170,24 +172,43 @@ def main():
     if config.gradient_checkpointing:
         model.gradient_checkpointing_enable()
 
-    trainer = LiquidGRPOTrainer(
-        model=model,
-        args=config,
-        train_dataset=train_dataset,
-        eval_dataset=eval_dataset,
-        processing_class=tokenizer,
-        reward_funcs=[reward_module],
-        ref_model_provider=ref_provider,
-        data_collator=collate_fn,
-        gen_len=config.gen_len,
+    tracker = tracker_from_env(
+        project="swirl-fdm-grpo",
+        run_name=config.run_name or Path(config.output_dir).name,
+        log_dir=Path(config.output_dir) / "tracking",
+        job_type="train",
+        tags=["grpo", "fdm"],
+        config=json_safe({
+            "grpo": vars(config),
+            "model": vars(model_config),
+            "reward_path": reward_path,
+            "ref_path": ref_path,
+        }),
     )
+    try:
+        trainer = LiquidGRPOTrainer(
+            model=model,
+            args=config,
+            train_dataset=train_dataset,
+            eval_dataset=eval_dataset,
+            processing_class=tokenizer,
+            reward_funcs=[reward_module],
+            ref_model_provider=ref_provider,
+            data_collator=collate_fn,
+            gen_len=config.gen_len,
+            callbacks=[make_trainer_callback(tracker)],
+        )
 
-    print("Starting Training...")
-    trainer.train()
+        print("Starting Training...")
+        trainer.train()
 
-    if int(os.environ.get("RANK", 0)) == 0:
-        trainer.save_model(config.output_dir)
-        tokenizer.save_pretrained(config.output_dir)
+        if int(os.environ.get("RANK", 0)) == 0:
+            trainer.save_model(config.output_dir)
+            tokenizer.save_pretrained(config.output_dir)
+        tracker.finish("success")
+    except Exception as exc:
+        tracker.finish("failed", f"{type(exc).__name__}: {exc}")
+        raise
 
 
 if __name__ == "__main__":

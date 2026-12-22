@@ -53,6 +53,9 @@ tensorboard_logs/
 
 # Large data and model artifacts
 datasets/
+data/
+eval/
+PhysicalAI-datasets/
 models/
 checkpoints/
 rlwm-checkpoints/

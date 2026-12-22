@@ -205,8 +205,19 @@ python -m pytest tests/ -q
 
 按时间追加，最新在上。
 
+### 2026-12-21
+
+- 完成论文第二轮重写并重建 `docs/PAPER/main.pdf`（Tectonic 0.17.0，13 页）：新标题明确 PAM 全称；摘要改写为“先验重加权而非创造物理信息”的边界表述；相关工作按世界模型/可辨识性/逆动力学互惠/数据有效性四条共识重写，并补充 Ha & Schmidhuber、Dreamer、Genie、V-JEPA 2 真实文献；方法新增架构图、为何需要独立 history prior、假设 A1--A4；实验协议新增统计分析（轨迹级配对、cluster bootstrap、Holm 校正）和 gate 图；证据节加入诊断图并更新测试数。
+- 新增 `docs/PAPER/make_paper_figures.py` 与三张图：`figures/pam_architecture.pdf`、`figures/gate_pipeline.pdf`、`figures/diagnostic_gap.pdf`；诊断图数值仅来自可读 E1 诊断，不冒充 PAM 结果。
+- 新增 `src/experiment_pipeline/preflight.py` 与 `scripts/run_experiment.py --preflight`/`--preflight-json`/`--skip-path-checks`：非破坏性检查阶段类型、重复名、前向/未知 checkpoint 依赖、aggregate 输入、held-out test 阻止、代码路径、Python 可执行文件、输出父目录可写性及数据/模型/奖励路径；模板配置仅依赖检查通过，完整路径检查按预期报告缺失的外部数据/模型（exit code 2）。
+- 新增 `tests/test_preflight_pipeline.py`（5 个测试）；全量 `pytest -q` 为 **207 passed, 3 warnings in 37.55s**（仅工程/契约测试；无真实训练，不宣称新科学结果）。文档 `docs/EXPERIMENT_PIPELINE.md` 已补充 preflight 用法与语义。
+
 ### 2026-12-20
 
+- 完成解耦的可复用实验流水线：`src/experiment_pipeline/`（通用 I/O/锁/指纹/StageRunner、轨迹与奖励审计、本地+可降级 SwanLab 跟踪、cluster bootstrap 统计）、`scripts/audit_data.py`、`scripts/audit_reward.py`、`scripts/run_experiment.py` 与模板 `configs/experiments/paper_pam.json`；文档见 `docs/EXPERIMENT_PIPELINE.md`。
+- 独立 PAM GRPO 入口 `src/grpo_pam/train_grpo.py` 显式校验 reward/ref/policy checkpoint 角色分离，支持冻结 FDM action reward + 可选 IDP 奖励、左 padding prompt/reward prompt；FDM/IDM/PAM trainer 增加分奖励、组内方差、advantage、完成长度指标；SFT 延迟加载 deepspeed、单独 val split 与全局 rank0 跟踪。
+- 补齐训练/评测可追踪性与稳健性：`scripts/sft_trajectory.py`、三个独立 GRPO/三体入口接入本地 JSONL + SwanLab 回调；`evaluate_trajectory.py` 增加 transition/run/split 元数据、VQ/action copy 基线及差值、空 plan 标记；`aggregate_eval.py` 增加按 transition/run 聚类的 bootstrap CI 并保持原有 `flatten` 兼容。
+- 非主 rank 跟踪器改为 no-op，避免本地日志竞争；`run_meta.json` 记录 sanitized config；实验模板 dry-run 与全部新 CLI `--help` 通过；全量 `pytest -q` 为 **202 passed, 3 warnings**（仅工程/契约测试，未运行真实训练或宣称新科学结果）。
 - 将 `docs/PAPER/main.tex` 迁移到官方 NeurIPS 2026 style（`neurips_2026.sty`，`eandd,preprint`）；`preprint` 模式明确支持 arXiv 预印本，避免声称已被接收。已审阅 ICLR 2027 style，选择当前论文目标更匹配的 NeurIPS 2026 preprint 模式，样式文件已 vendored 留档。
 - 修复 LaTeX 初稿中嵌套在段落内的 figure 环境（会阻断编译），并收窄两个超宽表格的列间距；当前由 Tectonic 0.17.0 编译为 9 页 `docs/PAPER/main.pdf`，无 undefined reference/citation、无 overfull hbox，仅剩少量 underfull hbox 排版警告。
 - 下一步仍是把论文正文与图/表逐项对照证据台账，并补充可公开复现实验；不改写或推断无权限的 10/11 月结果。

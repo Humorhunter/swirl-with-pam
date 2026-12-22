@@ -1,0 +1,12 @@
+# SWIRL SFT+GRPO FDM, NOT a pure SFT checkpoint.
+revision: 76bb2c08f512f5aba054b1f538774c14cee9d150
+history: 1
+horizon: 1
+max_length: 8192
+lr: 0.00001
+lora_rank: 16
+lora_alpha: 32
+batch_size: 1
+gradient_accumulation: 8
+num_epochs: 1
+seed: 42

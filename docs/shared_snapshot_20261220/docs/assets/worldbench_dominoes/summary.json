@@ -1,0 +1,25 @@
+{
+  "num_scenes": 25,
+  "strict_outcomes": {
+    "none": 11,
+    "all": 5,
+    "partial": 8,
+    "boundary": 1
+  },
+  "total_fallen_at_frame_131": 88,
+  "mean_fallen_per_scene": 3.52,
+  "median_fallen_per_scene": 3.0,
+  "pearson_peak_flow_vs_fallen": 0.47449242488918775,
+  "spearman_peak_flow_vs_fallen": 0.77147844896898,
+  "hdr_counts": {
+    "ennis.exr": 4,
+    "doge.exr": 3,
+    "metro_noord_4k.hdr": 3,
+    "uffizi.exr": 6,
+    "empty_play_room_4k.hdr": 6,
+    "grace.exr": 3
+  },
+  "floor_friction_values": [
+    0.25
+  ]
+}

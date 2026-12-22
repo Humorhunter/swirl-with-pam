@@ -20,8 +20,15 @@ import os
 import sys
 from pathlib import Path
 
-import deepspeed
+SRC_ROOT = Path(__file__).resolve().parents[1] / "src"
+REPO_ROOT = SRC_ROOT.parent
+for _path in (REPO_ROOT, SRC_ROOT):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
+from data.split_guard import assert_not_test_split_path
+from experiment_pipeline.common import json_safe
+from experiment_pipeline.tracking import tracker_from_env
 from utils import ensure_token_embeddings
 import torch
 from torch.utils.data import DataLoader
@@ -57,6 +64,8 @@ def parse_args():
     parser.add_argument("--max_length", type=int, default=4096,
                         help="Max sequence length (pad/truncate)")
     parser.add_argument("--wandb_project", type=str, default="liquid-sft-trajectory")
+    parser.add_argument("--tracking_project", type=str, default="swirl-sft-trajectory")
+    parser.add_argument("--run_name", type=str, default=None)
     parser.add_argument("--debug", action="store_true", help="Limit to 100 samples for debug")
     parser.add_argument("--deepspeed_config", type=str, default=None,
                         help="Path to DeepSpeed config JSON")
@@ -130,6 +139,9 @@ def load_train_val(data_path: str, val_data_path: str | None, seed: int, is_main
     The fallback is intentionally loud: random sliding-window splits leak
     overlapping windows and must not be used for paper numbers.
     """
+    assert_not_test_split_path(data_path)
+    if val_data_path:
+        assert_not_test_split_path(val_data_path)
     root = Path(data_path)
     train_dir = _resolve_split_dir(root, "train")
     val_root = Path(val_data_path) if val_data_path else root
@@ -142,6 +154,16 @@ def load_train_val(data_path: str, val_data_path: str | None, seed: int, is_main
             if is_main:
                 print(f"Using official train/val: {train_dir} / {val_dir}")
             return train_ds, val_ds
+        if val_data_path:
+            raise FileNotFoundError(
+                f"Validation split not found under {val_root}; expected val/hf_dataset or val"
+            )
+        if is_main:
+            print(
+                "[WARN] Official train split found but no val split; "
+                "proceeding without epoch validation."
+            )
+        return train_ds, None
 
     # Backward-compatible fallback for old single-dataset artifacts.
     dataset = load_from_disk(str(root))
@@ -154,16 +176,44 @@ def load_train_val(data_path: str, val_data_path: str | None, seed: int, is_main
     return split["train"], split["test"]
 
 
+class _NullTracker:
+    def log(self, *args, **kwargs):
+        return None
+
+    def finish(self, *args, **kwargs):
+        return None
+
+
 def main():
     args = parse_args()
 
     # DeepSpeed handles distributed init, local_rank is set by launcher
     local_rank = int(os.environ.get("LOCAL_RANK", 0))
-    torch.cuda.set_device(local_rank)
     world_size = int(os.environ.get("WORLD_SIZE", 1))
     global_rank = int(os.environ.get("RANK", 0))
     is_main = (global_rank == 0)
+    tracker = (
+        tracker_from_env(
+            project=args.tracking_project,
+            run_name=args.run_name or Path(args.output_dir).name,
+            log_dir=Path(args.output_dir) / "tracking",
+            job_type="train",
+            tags=["sft", "trajectory"],
+            config=json_safe(vars(args)),
+        )
+        if is_main
+        else _NullTracker()
+    )
+    try:
+        _run(args, tracker, local_rank, world_size, global_rank, is_main)
+    except Exception as exc:
+        if is_main:
+            tracker.finish("failed", f"{type(exc).__name__}: {exc}")
+        raise
 
+
+def _run(args, tracker, local_rank, world_size, global_rank, is_main):
+    torch.cuda.set_device(local_rank)
     set_seed(args.seed)
     device = torch.device(f"cuda:{local_rank}")
 
@@ -237,144 +287,173 @@ def main():
         num_training_steps=total_steps,
     )
 
-    if args.deepspeed_config:
-        if is_main:
-            print(f"Initializing DeepSpeed with {args.deepspeed_config}")
-        with open(args.deepspeed_config) as f:
-            ds_config = json.load(f)
-        ds_config["train_micro_batch_size_per_gpu"] = args.batch_size
-        ds_config["gradient_accumulation_steps"] = args.gradient_accumulation
-        ds_config["train_batch_size"] = args.batch_size * args.gradient_accumulation * world_size
-        ds_config["gradient_clipping"] = args.max_grad_norm
-        ds_config["zero_optimization"]["stage"] = 2
+    try:
+        if args.deepspeed_config:
+            if is_main:
+                print(f"Initializing DeepSpeed with {args.deepspeed_config}")
+            try:
+                import deepspeed
+            except ImportError as exc:
+                raise RuntimeError(
+                    "--deepspeed_config requires the deepspeed package"
+                ) from exc
+            with open(args.deepspeed_config) as f:
+                ds_config = json.load(f)
+            ds_config["train_micro_batch_size_per_gpu"] = args.batch_size
+            ds_config["gradient_accumulation_steps"] = args.gradient_accumulation
+            ds_config["train_batch_size"] = args.batch_size * args.gradient_accumulation * world_size
+            ds_config["gradient_clipping"] = args.max_grad_norm
+            ds_config["zero_optimization"]["stage"] = 2
 
-        model_engine, optimizer, _, _ = deepspeed.initialize(
-            model=model,
-            optimizer=optimizer,
-            lr_scheduler=scheduler,
-            config_params=ds_config,
-            model_parameters=model.parameters(),
-        )
-    else:
-        model_engine = None
+            model_engine, optimizer, _, _ = deepspeed.initialize(
+                model=model,
+                optimizer=optimizer,
+                lr_scheduler=scheduler,
+                config_params=ds_config,
+                model_parameters=model.parameters(),
+            )
+        else:
+            model_engine = None
+    except Exception as exc:
+        tracker.finish("failed", f"{type(exc).__name__}: {exc}")
+        raise
 
-    # Wandb
+    wandb_module = None
     if is_main:
         try:
-            import wandb
-            wandb.init(project=args.wandb_project, name=os.path.basename(args.output_dir))
-        except ImportError:
-            pass
+            import wandb as wandb_module
+            wandb_module.init(project=args.wandb_project, name=os.path.basename(args.output_dir))
+        except Exception:
+            wandb_module = None
 
     os.makedirs(args.output_dir, exist_ok=True)
 
-    # Training loop
-    global_step = 0
+    try:
+        # Training loop
+        global_step = 0
 
-    for epoch in range(args.num_epochs):
-        if is_main:
-            print(f"\n=== Epoch {epoch+1}/{args.num_epochs} ===")
+        for epoch in range(args.num_epochs):
+            if is_main:
+                print(f"\n=== Epoch {epoch+1}/{args.num_epochs} ===")
 
-        model.train()
+            model.train()
 
-        micro_step = 0
+            micro_step = 0
 
-        pbar = tqdm(train_loader, desc=f"Epoch {epoch+1}", disable=not is_main)
-        for batch in pbar:
-            micro_step += 1
-            batch = {k: v.to(device) for k, v in batch.items()}
+            pbar = tqdm(train_loader, desc=f"Epoch {epoch+1}", disable=not is_main)
+            for batch in pbar:
+                micro_step += 1
+                batch = {k: v.to(device) for k, v in batch.items()}
 
-            # Truncate from start to keep action labels at the end
-            if batch["input_ids"].size(1) > args.max_length:
-                batch["input_ids"] = batch["input_ids"][:, -args.max_length:]
-                batch["labels"] = batch["labels"][:, -args.max_length:]
-                batch["attention_mask"] = batch["attention_mask"][:, -args.max_length:]
+                # Truncate from start to keep action labels at the end
+                if batch["input_ids"].size(1) > args.max_length:
+                    batch["input_ids"] = batch["input_ids"][:, -args.max_length:]
+                    batch["labels"] = batch["labels"][:, -args.max_length:]
+                    batch["attention_mask"] = batch["attention_mask"][:, -args.max_length:]
 
-            active_model = model_engine if model_engine is not None else model
-            outputs = active_model(**batch)
-            loss = outputs.loss
+                active_model = model_engine if model_engine is not None else model
+                outputs = active_model(**batch)
+                loss = outputs.loss
 
-            if model_engine is not None:
-                model_engine.backward(loss)
-                model_engine.step()
-            else:
-                loss.backward()
-                if micro_step % args.gradient_accumulation == 0:
-                    torch.nn.utils.clip_grad_norm_(model.parameters(), args.max_grad_norm)
-                    optimizer.step()
-                    scheduler.step()
-                    optimizer.zero_grad()
-
-            # Logging at accumulation boundaries
-            is_boundary = (model_engine is None and micro_step % args.gradient_accumulation == 0) or \
-                          (model_engine is not None and model_engine.is_gradient_accumulation_boundary())
-
-            if is_boundary:
-                global_step += 1
                 if model_engine is not None:
-                    current_lr = model_engine.get_lr()[0] if hasattr(model_engine, 'get_lr') else args.lr
+                    model_engine.backward(loss)
+                    model_engine.step()
                 else:
-                    current_lr = scheduler.get_last_lr()[0]
-                pbar.set_postfix({"loss": f"{loss.item():.4f}", "lr": f"{current_lr:.2e}"})
+                    loss.backward()
+                    if micro_step % args.gradient_accumulation == 0:
+                        torch.nn.utils.clip_grad_norm_(model.parameters(), args.max_grad_norm)
+                        optimizer.step()
+                        scheduler.step()
+                        optimizer.zero_grad()
 
-                if is_main and global_step % args.log_interval == 0:
-                    try:
-                        wandb.log({
+                # Logging at accumulation boundaries
+                is_boundary = (model_engine is None and micro_step % args.gradient_accumulation == 0) or \
+                              (model_engine is not None and model_engine.is_gradient_accumulation_boundary())
+
+                if is_boundary:
+                    global_step += 1
+                    if is_main:
+                        if model_engine is not None:
+                            current_lr = model_engine.get_lr()[0] if hasattr(model_engine, 'get_lr') else args.lr
+                        else:
+                            current_lr = scheduler.get_last_lr()[0]
+                        pbar.set_postfix({"loss": f"{loss.item():.4f}", "lr": f"{current_lr:.2e}"})
+
+                        train_metrics = {
                             "train/loss": loss.item(),
                             "train/lr": current_lr,
-                            "train/step": global_step,
-                        })
+                            "train/epoch": epoch + micro_step / max(1, len(train_loader)),
+                            "train/global_step": global_step,
+                        }
+                        tracker.log(train_metrics, step=global_step)
+                        if global_step % args.log_interval == 0 and wandb_module is not None:
+                            try:
+                                wandb_module.log(train_metrics)
+                            except Exception:
+                                pass
+
+                    if global_step % args.save_interval == 0 and global_step > 0:
+                        # DeepSpeed save (all ranks participate via NCCL)
+                        if model_engine is not None:
+                            ds_path = os.path.join(args.output_dir, f"checkpoint-{global_step}")
+                            model_engine.save_checkpoint(ds_path)
+                            if is_main:
+                                tokenizer.save_pretrained(ds_path)
+                                print(f"  Saved DS checkpoint to {ds_path}", flush=True)
+
+            # End of epoch — validation (main only), then save (all ranks)
+            if is_main and val_ds is not None:
+                model.eval()
+                val_losses = []
+                val_loader = DataLoader(
+                    val_ds, batch_size=1, shuffle=False,
+                    collate_fn=lambda b: collate_fn(b, pad_token_id),
+                )
+                with torch.no_grad():
+                    for batch in tqdm(val_loader, desc="Validating", leave=False):
+                        if batch["input_ids"].size(1) > args.max_length:
+                            batch = {k: v[:, -args.max_length:].to(device) for k, v in batch.items()}
+                        else:
+                            batch = {k: v.to(device) for k, v in batch.items()}
+                        if model_engine is not None:
+                            out = model_engine.module(**batch)
+                        else:
+                            out = model(**batch)
+                        val_losses.append(out.loss.item())
+
+                avg_val_loss = sum(val_losses) / len(val_losses)
+                print(f"  Val loss: {avg_val_loss:.4f}")
+                tracker.log(
+                    {
+                        "val/loss": avg_val_loss,
+                        "val/epoch": epoch,
+                        "val/global_step": global_step,
+                    },
+                    step=global_step,
+                )
+                if wandb_module is not None:
+                    try:
+                        wandb_module.log({"val/loss": avg_val_loss, "val/epoch": epoch})
                     except Exception:
                         pass
 
-                if global_step % args.save_interval == 0 and global_step > 0:
-                    # DeepSpeed save (all ranks participate via NCCL)
-                    if model_engine is not None:
-                        ds_path = os.path.join(args.output_dir, f"checkpoint-{global_step}")
-                        model_engine.save_checkpoint(ds_path)
-                        if is_main:
-                            tokenizer.save_pretrained(ds_path)
-                            print(f"  Saved DS checkpoint to {ds_path}", flush=True)
+            # Epoch-end HuggingFace save (all ranks must participate in NCCL all_gather)
+            save_model_final(args, model_engine, model, tokenizer, is_main)
+            model.train()
 
-        # End of epoch — validation (main only), then save (all ranks)
-        if is_main and val_ds is not None:
-            model.eval()
-            val_losses = []
-            val_loader = DataLoader(
-                val_ds, batch_size=1, shuffle=False,
-                collate_fn=lambda b: collate_fn(b, pad_token_id),
-            )
-            with torch.no_grad():
-                for batch in tqdm(val_loader, desc="Validating", leave=False):
-                    if batch["input_ids"].size(1) > args.max_length:
-                        batch = {k: v[:, -args.max_length:].to(device) for k, v in batch.items()}
-                    else:
-                        batch = {k: v.to(device) for k, v in batch.items()}
-                    if model_engine is not None:
-                        out = model_engine.module(**batch)
-                    else:
-                        out = model(**batch)
-                    val_losses.append(out.loss.item())
-
-            avg_val_loss = sum(val_losses) / len(val_losses)
-            print(f"  Val loss: {avg_val_loss:.4f}")
-            try:
-                wandb.log({"val/loss": avg_val_loss, "val/epoch": epoch})
-            except Exception:
-                pass
-
-        # Epoch-end HuggingFace save (all ranks must participate in NCCL all_gather)
+        # Save final (all ranks participate)
         save_model_final(args, model_engine, model, tokenizer, is_main)
-        model.train()
-
-    # Save final (all ranks participate)
-    save_model_final(args, model_engine, model, tokenizer, is_main)
-    if is_main:
-        print(f"\nTraining complete. Final model saved.")
-        try:
-            wandb.finish()
-        except Exception:
-            pass
+        if is_main:
+            print(f"\nTraining complete. Final model saved.")
+            if wandb_module is not None:
+                try:
+                    wandb_module.finish()
+                except Exception:
+                    pass
+            tracker.finish("success")
+    except Exception as exc:
+        tracker.finish("failed", f"{type(exc).__name__}: {exc}")
+        raise
 
 
 if __name__ == "__main__":

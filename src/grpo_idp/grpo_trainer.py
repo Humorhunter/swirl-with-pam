@@ -89,6 +89,7 @@ class LiquidGRPOTrainer(GRPOTrainer):
         past_frame_counts = inputs.get("num_past_frames")
         past_actions = inputs.get("past_actions")
         action_segments = inputs.get("future_action_segments")
+        future_action_ids = inputs.get("future_action_ids")
 
         batch_size = prompt_ids.shape[0]
         num_generations = self.num_generations
@@ -187,6 +188,7 @@ class LiquidGRPOTrainer(GRPOTrainer):
         repeated_past_frame_counts = []
         repeated_past_actions = []
         repeated_action_segments = []
+        repeated_future_action_ids = []
         for i, (src, tgt) in enumerate(zip(source_images, target_images)):
             for _ in range(num_generations):
                 repeated_source.append(src)
@@ -203,12 +205,16 @@ class LiquidGRPOTrainer(GRPOTrainer):
                     repeated_past_actions.append(past_actions[i])
                 if action_segments is not None:
                     repeated_action_segments.append(action_segments[i])
+                if future_action_ids is not None:
+                    repeated_future_action_ids.append(future_action_ids[i])
 
 
         self.ref_model_provider.to_device()
 
         all_ref_log_probs = []
         all_rewards = []
+        component_sums = {}
+        component_counts = {}
         total_items = len(completion_ids)
 
         for i in range(0, total_items, chunk_size):
@@ -250,6 +256,11 @@ class LiquidGRPOTrainer(GRPOTrainer):
                 if action_segments is not None
                 else None
             )
+            future_action_chunk = (
+                repeated_future_action_ids[i : i + chunk_size]
+                if future_action_ids is not None
+                else None
+            )
 
             chunk_full_ids = torch.cat([p_chunk, c_chunk], dim=1)
             chunk_c_mask = completion_mask[i : i + chunk_size]
@@ -265,7 +276,9 @@ class LiquidGRPOTrainer(GRPOTrainer):
             all_ref_log_probs.append(ref_lp)
 
             reward_parts = []
-            for reward_fn, weight in zip(self.reward_funcs, self.reward_weights):
+            for reward_index, (reward_fn, weight) in enumerate(
+                zip(self.reward_funcs, self.reward_weights)
+            ):
                 if weight == 0:
                     continue
                 reward_fn.to_device()
@@ -281,8 +294,19 @@ class LiquidGRPOTrainer(GRPOTrainer):
                     num_past_frames=past_count_chunk,
                     past_actions=past_actions_chunk,
                     future_action_segments=segments_chunk,
+                    future_action_ids=future_action_chunk,
+                    action_input_ids=future_action_chunk,
                 )
                 reward_parts.append(weight * r_i)
+                reward_name = getattr(reward_fn, "__name__", type(reward_fn).__name__)
+                if reward_name in component_sums:
+                    reward_name = f"{reward_name}_{reward_index}"
+                component_sums[reward_name] = component_sums.get(
+                    reward_name, 0.0
+                ) + float(r_i.detach().float().sum().item())
+                component_counts[reward_name] = component_counts.get(
+                    reward_name, 0
+                ) + int(r_i.numel())
                 reward_fn.to_cpu()
             if not reward_parts:
                 raise RuntimeError("all reward functions have zero weight")
@@ -302,6 +326,29 @@ class LiquidGRPOTrainer(GRPOTrainer):
         if self.accelerator.is_main_process:
             self._metrics["train"]["reward_mean"].append(rewards.mean().item())
             self._metrics["train"]["reward_std"].append(std_rewards.mean().item())
+            self._metrics["train"]["reward_min"].append(rewards.min().item())
+            self._metrics["train"]["reward_max"].append(rewards.max().item())
+            self._metrics["train"]["reward_std_between"].append(
+                rewards.std().item() if rewards.numel() > 1 else 0.0
+            )
+            self._metrics["train"]["advantage_abs_mean"].append(
+                advantages.abs().mean().item()
+            )
+            self._metrics["train"]["advantage_std"].append(
+                advantages.std().item() if advantages.numel() > 1 else 0.0
+            )
+            self._metrics["train"]["zero_std_group_fraction"].append(
+                (std_rewards < 1e-6).float().mean().item()
+            )
+            self._metrics["train"]["completion_token_length_mean"].append(
+                completion_mask.sum(dim=1).float().mean().item()
+                if completion_mask.ndim > 1
+                else completion_mask.float().mean().item()
+            )
+            for reward_name, total in component_sums.items():
+                self._metrics["train"][f"reward_{reward_name}"].append(
+                    total / max(1, component_counts[reward_name])
+                )
             if self.state.global_step % self.args.logging_steps == 0:
                 print(f"[Rollout Debug] Reward: {rewards[0].item():.4f}")
                 try:

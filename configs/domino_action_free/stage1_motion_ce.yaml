@@ -1,0 +1,45 @@
+experiment: M1
+lambda_motion: 1.0
+source: cohort-rlwm/Liquid_V1_7B-pico-aurora-multiturn-iter1-sft_grpo_fdp-vidgen-option-1
+revision: 76bb2c08f512f5aba054b1f538774c14cee9d150
+seed: 42
+history: 1
+horizon: 1
+max_length: 4096
+batch_size: 1
+gradient_accumulation: 8
+learning_rate: 0.00001
+lora_rank: 16
+lora_alpha: 32
+lora_dropout: 0.05
+weight_decay: 0.01
+max_grad_norm: 1.0
+scheduler: constant
+smoke_steps: 1
+overfit_steps: 128
+pilot_steps: 256
+checkpoint_every: 32
+pilot_runs: 512
+val_runs: 128
+dev_runs: 128
+transitions_per_run: 2
+automatic_pilot: false
+checkpoint_selection: minimum_val_fixed_global_nll
+lambda_candidates: [0.5, 1.0, 2.0]
+lambda_selection_split: val
+lambda_status: preregistered_1.0_no_sweep_executed
+evaluation:
+  generation_seeds: [42, 43, 44, 45]
+  temperature: 0.75
+  top_p: 0.96
+  top_k: 4096
+  overfit_decode_samples: 8
+  primary_endpoints: [motion_lpips, motion_ssim]
+  bootstrap_samples: 2000
+  noninferiority_margins:
+    valid_image_rate: 0.01
+    blank_corrupt_rate: 0.01
+    background_lpips: 0.02
+    source_copy_rate: 0.02
+  copy_mae_threshold: 0.01
+  blank_std_threshold: 0.005

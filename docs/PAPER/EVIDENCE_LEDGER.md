@@ -162,7 +162,40 @@ Source: `/DATA/DATANAS1/wangh/swirl-with-pam/docs/FUTURE_FRAME_IMPLEMENTATION.md
 - B-SEQ retains objects but does not beat source-copy; no claim of learned correct motion.
 - P-FULL state-image consistency not implemented; physical loss applied to latent state only.
 
-## E8. Reproducibility framework and smoke tests (this repository)
+## E8. Physics-factorized IDM schema v1.2 audit (blocked before SFT)
+
+Source: local snapshot `docs/shared_snapshot_20261220/root_reports/DOMINO_PHYSICS_SCHEMA_V1_REPORT.md`
+(imported 2026-12-20; see `docs/SHARED_IMPORT_20261220.md`).
+
+- Preserved 8,779 runs / 70,232 transitions across train/val/id_test/ood_test.
+- Object identity: 287,341 dynamic objects linked by color table, 6,801 inferred grounds,
+  1,978 objects with incomplete state verification; 51,431 high-confidence physical candidates
+  (36,188 train, 4,652 val); **0 samples released for SFT**.
+- 31 tests passed; 120 sampled runs re-extracted with matching source-member hashes and
+  120/120 deterministic serialization matches.
+- Blocker: raw physics/COM frame time is not verified against RGB (run 0 ball USD initial
+  position differs by 0.0586176 m from COM frame 0; camera fy inconsistency); contact,
+  action, and external-force labels also remain missing/unknown. Do not treat candidate
+  indices as verified image supervision or mechanism accuracy evidence.
+- Gate: not passed; no IDM continued-SFT launched.
+
+## E9. Imported shared evidence status and local reproducibility
+
+Sources: `docs/SHARED_IMPORT_20261220.md`,
+`docs/shared_snapshot_20261220/IMPORT_MANIFEST.json`, and readable reports under
+`docs/shared_snapshot_20261220/`.
+
+- Local import completed for readable new code/configs/tests/docs and filtered metadata;
+  unreadable 10–11 month reports remain excluded. No trained PAM/three-body checkpoint exists
+  in readable models/checkpoints.
+- Local test suite after import: **181 passed, 3 warnings in 10.98s** under the swirl
+  environment; `pytest.ini` adds `src` to path and restricts collection to `tests/`.
+  After the decoupled experiment-pipeline and preflight additions the suite is **207 passed,
+  3 warnings** (unit/contract tests only; no trained-model result).
+- Local compatibility additions: pure-NumPy SSIM fallback when `scikit-image` is absent; no
+  change to shared source. This supports future experiments but is not a scientific result.
+
+## E10. Reproducibility framework and smoke tests (this repository)
 
 Sources: `docs/LONG_HORIZON_PLAN.md` (2026-12-14 to 2026-12-18 entries), tests under `tests/`.
 
@@ -173,7 +206,13 @@ Sources: `docs/LONG_HORIZON_PLAN.md` (2026-12-14 to 2026-12-18 entries), tests u
 - Split guard rejects `id_test`/`ood_test` for training; SFT reads official train/val only.
 - `ensure_token_embeddings` only grows embeddings: model vocab 264192, tokenizer length 256000;
   shrinking previously dropped image-token rows and caused CUDA index failure.
-- Unit tests: 54 passed (`pytest tests/ -q` as of 2026-12-18).
+- Unit tests: 207 passed (`pytest -q` as of 2026-12-21; includes E9's 181 plus 26
+  experiment-pipeline/tracking/statistics/preflight tests).
+- Decoupled pipeline components: raw/tokenized data audits, frozen-reward audits for
+  true/copy/no-op/shuffled/perturbed plans, standalone PAM GRPO with role gates,
+  trajectory/SwanLab tracking with local fallback, evaluation copy baselines, cluster
+  bootstrap aggregation, and dry-run/resumable orchestrator. These are engineering checks;
+  no reward-audit outcome or trained-PAM/three-body metric has been produced here.
 - Real smoke: 2 runs -> 8 windows; `future_image_ids` length 2050 = 2 * 1025; FDM
   teacher-forced generation produced 2048 image tokens; token accuracy 0.03857421875;
   image-token MSE 10103732.721191406.

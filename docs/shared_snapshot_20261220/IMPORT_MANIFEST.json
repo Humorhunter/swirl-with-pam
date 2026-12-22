@@ -1,0 +1,554 @@
+{
+  "access_mode": "read-only source; no source file was created, modified, or deleted",
+  "artifact_trees": {
+    "PhysicalAI-datasets": {
+      "bytes": 401525827,
+      "files": 13280,
+      "tree_sha256": "f97acc96ccd072b2ebcf249d67d4fac51f02922f447dcba96f1aa6fd57c72ddc"
+    },
+    "checkpoints": {
+      "bytes": 2114142,
+      "files": 308,
+      "tree_sha256": "cfe50fa38ddc105cc7d55952b1e6003e5d5393f5933c7e1eeaee4bada9e3fdee"
+    },
+    "data": {
+      "bytes": 114924769,
+      "files": 1031,
+      "tree_sha256": "19fd36f35c875feeeddaf30fb125cb4ec90548ae14bbc48bae8467b42e581870"
+    },
+    "docs/shared_snapshot_20261220": {
+      "bytes": 5144682,
+      "files": 50,
+      "tree_sha256": "1e9565ee71dd417c1508cffc4ade20b5ca0588be809c40223215a4c1fc8b1075"
+    },
+    "eval": {
+      "bytes": 684379672,
+      "files": 4497,
+      "tree_sha256": "f95c274c2b6547d5dd35c7021a5033730080e50515599a7ce96b6dd0ce4c2fc7"
+    },
+    "models": {
+      "bytes": 88392359,
+      "files": 61,
+      "tree_sha256": "dbc555f35cf351e7bfdb39cd7c594a7e43b48092849b1671960d90dcbd7a12a4"
+    },
+    "outputs": {
+      "bytes": 652254889,
+      "files": 5308,
+      "tree_sha256": "d292de3b6c8a5b8bf8aa96c5c06b4973eabeef4687df3bf8bcac6658d9a02b09"
+    }
+  },
+  "destination_repository": "/villa/huangyt24-srt/swirl-with-pam",
+  "generated_at_utc": "2026-12-20T03:04:25.904580+00:00",
+  "imported_repository_files": [
+    {
+      "bytes": 966,
+      "path": "configs/domino_action_free/motion_mask_v1.json",
+      "sha256": "5b37740cced0736a358500ad76bf865bde58c0e22768841c4f2b5f82de74c5c4"
+    },
+    {
+      "bytes": 34,
+      "path": "configs/domino_action_free/requirements.txt",
+      "sha256": "0e37ce8633e5cf77127eb8e21cec295e05f6ae62030949d58cbf982198701ea2"
+    },
+    {
+      "bytes": 1110,
+      "path": "configs/domino_action_free/stage1_global_ce.yaml",
+      "sha256": "dc4e77574f8b5082544c9add83e7c259813f9c4475a4b8a8de35446388e23334"
+    },
+    {
+      "bytes": 1110,
+      "path": "configs/domino_action_free/stage1_motion_ce.yaml",
+      "sha256": "801ef2dbc5efe9818209accb400649e34c2f740931f69bbc8e5346cb67e705bf"
+    },
+    {
+      "bytes": 1252,
+      "path": "configs/domino_physics/idm_sft_next_stage.json",
+      "sha256": "cd8f05f9b067176f016b2301e24cd1a39bde05e46e7fe6325ff70b3d79ca2941"
+    },
+    {
+      "bytes": 4626,
+      "path": "configs/domino_physics/schema_v1.json",
+      "sha256": "11a2b43c0aec6525eb6af29735c228607ccba67be15640cf275d2b3579671fa1"
+    },
+    {
+      "bytes": 2835,
+      "path": "configs/domino_physics/thresholds_v1.json",
+      "sha256": "700dc5a15e17032fb8ba79e35bceefd9e2f54968c73f8a81e952a6e02f83c530"
+    },
+    {
+      "bytes": 242,
+      "path": "configs/domino_sft/fdm_liquid7b.yaml",
+      "sha256": "f3bd2e81da76695ff202c085828e6e07d2c29408396d1a72381a47542690fab6"
+    },
+    {
+      "bytes": 158,
+      "path": "configs/domino_sft/idm_2b.yaml",
+      "sha256": "881dc6e525010b97adef77e34b6eceb9caf66d2f72cc62065775a54aae8cc162"
+    },
+    {
+      "bytes": 117,
+      "path": "configs/future_frame/requirements.txt",
+      "sha256": "f60dff9319b934c4af261bf5ee25f859cc965acd8405cc56b2e3bd7c415afde7"
+    },
+    {
+      "bytes": 44,
+      "path": "pytest.ini",
+      "sha256": "4d5193eb36807e4622451417a9fe7bea71e7307137cd05cc214332e514fd9527"
+    },
+    {
+      "bytes": 5049,
+      "path": "scripts/5gpu.sh",
+      "sha256": "719dc6b162afd47f5bc852a6b3c3f35bd880e38304f1485a168ed1d35c273bfc"
+    },
+    {
+      "bytes": 15902,
+      "path": "scripts/analyze_worldbench_dominoes.py",
+      "sha256": "2e1cbbeccfac9568424dff0d045371399259be5e3d89ae435c856a55613ef9f2"
+    },
+    {
+      "bytes": 3235,
+      "path": "scripts/audit_shared_import.py",
+      "sha256": "e585c3031866f70892ce9cd8f54ec2b947dbc60f33f01a776d3fbd0e71fb8c75"
+    },
+    {
+      "bytes": 175,
+      "path": "scripts/build_domino_physics.py",
+      "sha256": "f0dec8785852cb10e5b35d2bfbdb1fc12eb2592f45005d7bf684ac26cb0653e6"
+    },
+    {
+      "bytes": 212,
+      "path": "scripts/eval_domino_fdm.py",
+      "sha256": "f939865ff7672d0a3caaf22f6b1f7fbefbb7d223486c65806c9a0893cffdd69f"
+    },
+    {
+      "bytes": 212,
+      "path": "scripts/eval_domino_idm.py",
+      "sha256": "331bbe7a25698c47ffcde7ed04b0bf9d6eb6a71fc09a4c11d083964a4a3ccd6d"
+    },
+    {
+      "bytes": 1089,
+      "path": "scripts/eval_domino_physics.py",
+      "sha256": "5f9ea24c7f0c3e065171b3a7b693c3f8449863d8a58bc1df155fbfa10bb9f201"
+    },
+    {
+      "bytes": 7854,
+      "path": "scripts/fetch_domino_fdm.py",
+      "sha256": "a8993bae3132bd7076e1d6aeac92e83cdf18c75b36eeec82d6927b4a48291223"
+    },
+    {
+      "bytes": 856,
+      "path": "scripts/merge_domino_adapter.py",
+      "sha256": "70d469e00dbaca0334b17b27c17b04441e401deb4c04e5319aaa30fc5ecafb60"
+    },
+    {
+      "bytes": 606,
+      "path": "scripts/prepare_domino_sft.py",
+      "sha256": "72acdb1873173d1347babae84953c72da68efdff4ad2d4d0300c9d223eb9b584"
+    },
+    {
+      "bytes": 5776,
+      "path": "scripts/render_domino_physics_review.py",
+      "sha256": "06dad5d1dc1eb1c92bac1e9ec975bd6dfa552b192aba3582739521d1de3e5c35"
+    },
+    {
+      "bytes": 2298,
+      "path": "scripts/run_domino_fdm_idm_parallel.sh",
+      "sha256": "ca73cec180d69e8953ad1902c41b7717b5dbec71f4969b02fb793e0ab6583999"
+    },
+    {
+      "bytes": 108,
+      "path": "scripts/run_domino_fdm_sft.sh",
+      "sha256": "bb0902295115d59f522453cdf2d74631ca1df0aed6aead54c32d8931802bde1f"
+    },
+    {
+      "bytes": 108,
+      "path": "scripts/run_domino_idm_sft.sh",
+      "sha256": "d868582bcb5c6e57eea1aaf34e2af1f7eaf4dc716e8cff509dccf41727e962de"
+    },
+    {
+      "bytes": 1219,
+      "path": "scripts/run_domino_physics_detached.sh",
+      "sha256": "19139e85ce4b78e4f38adbb7a328f0e668266fe4f6b47ffa17685b97b493feab"
+    },
+    {
+      "bytes": 2178,
+      "path": "scripts/run_domino_sft.sh",
+      "sha256": "87ce5749220a91ecc63e0b178b69da857f360fb0a52482f483ac84061c7c49b8"
+    },
+    {
+      "bytes": 4341,
+      "path": "scripts/run_idm_mirror_continuation.py",
+      "sha256": "3344399c1a8c9aa35d1d4d1d0aab5e185ecfdd20efbe4b4bdf6803a20f088f88"
+    },
+    {
+      "bytes": 1540,
+      "path": "scripts/summarize_domino_sft.py",
+      "sha256": "39725c3d245805971e18e600f9c1e154039c1e97466e35070e90a1aa3979969c"
+    },
+    {
+      "bytes": 3984,
+      "path": "scripts/verify_domino_physics.py",
+      "sha256": "8781bf92ab48859db65429e63449c7eb3e7308e6b49465ce779f3e011b6d1dae"
+    },
+    {
+      "bytes": 60,
+      "path": "src/domino/__init__.py",
+      "sha256": "fb85993d84e5ed69b0d8020638f1bca3cdb4cb342460614e8dcfb59d94e63ee5"
+    },
+    {
+      "bytes": 3860,
+      "path": "src/domino/compat.py",
+      "sha256": "9d5175cd35b01186d4491f096d3acfa763047dfd0b3273dd06011534218c6a91"
+    },
+    {
+      "bytes": 12458,
+      "path": "src/domino/data.py",
+      "sha256": "9fbab824c3426cf346fe08a80f275e6266f7a9177a700076459b9530922b684f"
+    },
+    {
+      "bytes": 13461,
+      "path": "src/domino/evaluate.py",
+      "sha256": "5fa2864ca1f898d653d79bc706554df9f521b44acdd9932e752da901b2dc0abf"
+    },
+    {
+      "bytes": 9528,
+      "path": "src/domino/physics_contract.py",
+      "sha256": "c3f5d2de316501350490ecafc1c4221a4a8ca51b6d338c02a9e4547c9bc897aa"
+    },
+    {
+      "bytes": 4317,
+      "path": "src/domino/physics_dataset.py",
+      "sha256": "141f2d67511887dd2001e8d5f23295b932e187f136ef1282f75c12c09223c40d"
+    },
+    {
+      "bytes": 1921,
+      "path": "src/domino/physics_evaluation.py",
+      "sha256": "c9f7abc2aa3703392da50ba5177cce68e05cc18797110c24baa5ad4ffa219198"
+    },
+    {
+      "bytes": 20089,
+      "path": "src/domino/physics_extract.py",
+      "sha256": "d7fe8f4a4c565a08559b5a97bddd271d1d7160802d0a7cf87c48e27e7dee2fa4"
+    },
+    {
+      "bytes": 22958,
+      "path": "src/domino/physics_pipeline.py",
+      "sha256": "a3fedac19bbda2f415e3df63db5e27f299f4062f2ff1fa023ef70555d18caa27"
+    },
+    {
+      "bytes": 2041,
+      "path": "src/domino/physics_visualization.py",
+      "sha256": "4ba5a9a1de5581ddaf345bf0a6cb613f4420efc28e0c6682f65915cfb0316503"
+    },
+    {
+      "bytes": 16514,
+      "path": "src/domino/train.py",
+      "sha256": "752c7c3eee0b4c6ce3932a874bd78bdd43e9a609b5ec30ba34c3f7c92e89a0ab"
+    },
+    {
+      "bytes": 59,
+      "path": "src/domino_action_free/__init__.py",
+      "sha256": "0806e097cdbf81f89bee18bef4bb995147fb9a6ac336b738f8f6e3a8141e22a3"
+    },
+    {
+      "bytes": 3586,
+      "path": "src/domino_action_free/audit_cpu.py",
+      "sha256": "c8d4415b664b0eaa03e7f84965e9e1baefaa74c1849d2471aeebb5e9051326f8"
+    },
+    {
+      "bytes": 4670,
+      "path": "src/domino_action_free/compare.py",
+      "sha256": "9ab47f47860a4f396d8c5bf922c806886387a23df7d45bd834acc916521ea9d1"
+    },
+    {
+      "bytes": 4741,
+      "path": "src/domino_action_free/data.py",
+      "sha256": "ce76bd22f719205ba9dd35184da5ad3e2138e9b4821b16be928a1e2edd57b59a"
+    },
+    {
+      "bytes": 8820,
+      "path": "src/domino_action_free/evaluate.py",
+      "sha256": "479bd141e35149f5fa9dbfc397def87bb8d60497c7f388f7d252460929ebf8a9"
+    },
+    {
+      "bytes": 24672,
+      "path": "src/domino_action_free/final_collection.py",
+      "sha256": "dc8155de0784ee6574bb7482b57480f540571ba56cb16f705f69a76e09204153"
+    },
+    {
+      "bytes": 9735,
+      "path": "src/domino_action_free/launch.py",
+      "sha256": "0374dee7102e1be359518fe49d73dcbb07fc386324b6e9bc236f26d95b8f4a9d"
+    },
+    {
+      "bytes": 7091,
+      "path": "src/domino_action_free/prepare.py",
+      "sha256": "60a142bff7ea6573da626505a53c40b384189af7eb89d973640646030c724843"
+    },
+    {
+      "bytes": 12925,
+      "path": "src/domino_action_free/train.py",
+      "sha256": "a841415e070756b43fcc617b6f58e3407c635f0fc6a6b2081d4058663c2f5b85"
+    },
+    {
+      "bytes": 4381,
+      "path": "src/domino_action_free/vq_audit.py",
+      "sha256": "c64b11d86fbd9458d0b079a2bace69c5c4143acbbbb5678f7e6ec32ccbc6733a"
+    },
+    {
+      "bytes": 79,
+      "path": "src/domino_pilot/__init__.py",
+      "sha256": "71b31ff0446b0fe522d63fb27db5f362f8f611debadff53c2794905c8b3fc577"
+    },
+    {
+      "bytes": 10006,
+      "path": "src/domino_pilot/collect.py",
+      "sha256": "e1327d19cb321e843fac80dca73d545818815b5b647aa4c9f6f26a5f0b88ec53"
+    },
+    {
+      "bytes": 6589,
+      "path": "src/domino_pilot/data.py",
+      "sha256": "fb20726c35ac74194e8ff31e73f2ca17416180aab9b1afe3ac73bb2ded3ad746"
+    },
+    {
+      "bytes": 29392,
+      "path": "src/domino_pilot/diagnose.py",
+      "sha256": "a1282cc3c967f6d4e087221f7a5484a9d28b748891c95b0e9e2fb5c0f27272bd"
+    },
+    {
+      "bytes": 5103,
+      "path": "src/domino_pilot/evaluate.py",
+      "sha256": "75ebc4e650974a1b6c3056163c2bc262e757762c60d10aaf6449410b17c00b52"
+    },
+    {
+      "bytes": 9917,
+      "path": "src/domino_pilot/launch.py",
+      "sha256": "ab3670ed51caaaa9ca2dd8c12b248a229efed5b64c9cb5209e143c30b2d2995e"
+    },
+    {
+      "bytes": 3959,
+      "path": "src/domino_pilot/model.py",
+      "sha256": "aa376c61f30329f43d6b520196350563812168ed76a420c95bcdf0272b9e0b38"
+    },
+    {
+      "bytes": 2746,
+      "path": "src/domino_pilot/preflight.py",
+      "sha256": "6efc7ebf4f7bdd3d3d2eb5c50997362d2164d316de319826df8d023eabedc9cb"
+    },
+    {
+      "bytes": 27483,
+      "path": "src/domino_pilot/rebuild.py",
+      "sha256": "3c25a1ef73a59fc5ec5e3385fc759e5f5302f913fdab5a5e44d625a476970df4"
+    },
+    {
+      "bytes": 39656,
+      "path": "src/domino_pilot/swirl_pam.py",
+      "sha256": "b2f19806afc1c4b60ec8d1bb88e1672a80ab3a22eb96872b0a03bf5b531bf578"
+    },
+    {
+      "bytes": 27134,
+      "path": "src/domino_pilot/temporal.py",
+      "sha256": "d2feb8d07430b953df27df82ec113159e4c9c6f6cc806971e95cefb03e31ac7a"
+    },
+    {
+      "bytes": 10121,
+      "path": "src/domino_pilot/train.py",
+      "sha256": "bfee58191df54c6d351f68132d6032ce8c397c00dd819b816c4dec142027e261"
+    },
+    {
+      "bytes": 82,
+      "path": "src/future_frame/__init__.py",
+      "sha256": "baf51477815cbd3e2b9dc3472bc9f3ab3379a52c7f31a5900b380e5fa2c5031e"
+    },
+    {
+      "bytes": 4444,
+      "path": "src/future_frame/data.py",
+      "sha256": "c0c0c43db0ebeb40c3f234d5671adc6db2d4266bd99a94497257ec6f9b4d33d2"
+    },
+    {
+      "bytes": 5738,
+      "path": "src/future_frame/diagnose_prefix.py",
+      "sha256": "4c15eabaadae00bbadf89acf144bd7ed691cfb39d49c9f64c395a4f90f55c30a"
+    },
+    {
+      "bytes": 6964,
+      "path": "src/future_frame/launch.py",
+      "sha256": "fd53c44f3bee7ac0cfa9e279bc9d17c2dccc76bce89d7e2dde8a690eaaf8f831"
+    },
+    {
+      "bytes": 6136,
+      "path": "src/future_frame/model.py",
+      "sha256": "741a443ecf04684d514d0247c13d0653f8835ca0f529b5e4c28ab55443e2ee57"
+    },
+    {
+      "bytes": 11093,
+      "path": "src/future_frame/prepare.py",
+      "sha256": "5f2b25d25b68861b678c801716ea91af03af38cd84e05b8c539880325591b4b4"
+    },
+    {
+      "bytes": 6218,
+      "path": "src/future_frame/review.py",
+      "sha256": "320fb452b5acbf86f7f5b8346f09f1129fc9e7d43a33ef295e7d275c4d368d3e"
+    },
+    {
+      "bytes": 11012,
+      "path": "src/future_frame/train.py",
+      "sha256": "0405f93edb29881e60faee38c4042c09c4d14ed98f56d017a3c2cea166209120"
+    },
+    {
+      "bytes": 85,
+      "path": "src/natural_language_idm/__init__.py",
+      "sha256": "6d717707e36a619e9e3cb73fd7981b8fc5b64d50ab09682406c5eef8382675f5"
+    },
+    {
+      "bytes": 9865,
+      "path": "src/natural_language_idm/audit.py",
+      "sha256": "59f95fb245871874fe2811df2cbebb10044e0c10c0d1706ffc3602b80d6fda21"
+    },
+    {
+      "bytes": 7445,
+      "path": "src/natural_language_idm/launch_probe.py",
+      "sha256": "1a17f7b193a6c7ead16fb1a52f40d187edc765a317f53c085e30254c3e405f04"
+    },
+    {
+      "bytes": 20157,
+      "path": "src/natural_language_idm/paired_probe.py",
+      "sha256": "205001882305b21b8ad9609eaea648cca56e245d479dd31fa7ee0c71a34a102b"
+    },
+    {
+      "bytes": 4252,
+      "path": "src/natural_language_idm/protocol.py",
+      "sha256": "d350ca79b3367a9283b062375f7c7cb701b03f9c02c5855d43e98ff409663579"
+    },
+    {
+      "bytes": 74,
+      "path": "src/transition_idm/__init__.py",
+      "sha256": "8143b9b255877de33ff7eee94668e7603d1e26fc625d6dad75bd07d8efc5883b"
+    },
+    {
+      "bytes": 7891,
+      "path": "src/transition_idm/build.py",
+      "sha256": "31b5e1bc8524a47e92cd9162951e890a743aba8e806b405fbff55460192accd0"
+    },
+    {
+      "bytes": 5371,
+      "path": "src/transition_idm/contract.py",
+      "sha256": "5d64731c9516cec9aaa3ad0775c35de34134f867503bf90619f2f6a7b7e4bc54"
+    },
+    {
+      "bytes": 3859,
+      "path": "src/transition_idm/data.py",
+      "sha256": "6e1b5d840777bb8a9618eb2de800039a84e5b6b8a8e67d6bbcb55c9fb4db17c8"
+    },
+    {
+      "bytes": 2795,
+      "path": "src/transition_idm/evaluate.py",
+      "sha256": "1627829fa11b67bbbc0a9abdcca1858aa78bb7e7c7f89d40b7607c17a2dcc2fc"
+    },
+    {
+      "bytes": 5338,
+      "path": "src/transition_idm/extract.py",
+      "sha256": "2ea358bb8ff162db70f8c6eea33c3a311f95590434cb7218d14ea304e98fb507"
+    },
+    {
+      "bytes": 10480,
+      "path": "src/transition_idm/train.py",
+      "sha256": "c70a28e2353b435947a33f126c42ed68e5bc7a05e9307dde966c637288c41d9c"
+    },
+    {
+      "bytes": 8681,
+      "path": "tests/test_domino_action_free.py",
+      "sha256": "f9da713c8bf41a3f2b4e1c282c4160323ef72459a068be7d8aa23339fb172389"
+    },
+    {
+      "bytes": 2367,
+      "path": "tests/test_domino_action_free_resources.py",
+      "sha256": "f5716b8edbaca91893a3c64e6294baeb61f909cdb3e376ffe0a0c6da5689a6c0"
+    },
+    {
+      "bytes": 6721,
+      "path": "tests/test_domino_diagnose.py",
+      "sha256": "eb267e78d32a75906fe8e120916ab1477d0c13850afbdf4987f406a2be112cdf"
+    },
+    {
+      "bytes": 3329,
+      "path": "tests/test_domino_final_collection.py",
+      "sha256": "018120a9415eae2623d250e3968226fed1590f808966207373c3206c3ae3d665"
+    },
+    {
+      "bytes": 10592,
+      "path": "tests/test_domino_physics.py",
+      "sha256": "69a7fd80284599b6860c0149bde2901bf2e9ba5dbfea2d952d25bb118262ce63"
+    },
+    {
+      "bytes": 6567,
+      "path": "tests/test_domino_pilot.py",
+      "sha256": "10980064344caabc5dfb5bcb857866112d459cdf85cede9309545f691cba60f3"
+    },
+    {
+      "bytes": 5251,
+      "path": "tests/test_domino_rebuild.py",
+      "sha256": "6c9f65d691596e5fe8680917e05089228990d64536d74a789539b5b017aaca9f"
+    },
+    {
+      "bytes": 6012,
+      "path": "tests/test_domino_sft.py",
+      "sha256": "1df936c727bd8c85d496b5877f602344f05bf872ff144fcafe9355d8e47492a3"
+    },
+    {
+      "bytes": 5690,
+      "path": "tests/test_domino_temporal.py",
+      "sha256": "a2f37f3a5ca8cc33c0cf42a17213070d0a0f7f180b8b1459ce8679441a75e8ac"
+    },
+    {
+      "bytes": 3751,
+      "path": "tests/test_download_resume.py",
+      "sha256": "fc7e6cf704c49a34e541a69fdf55cac4772ce9e1ba961969d03e09c1a1f56765"
+    },
+    {
+      "bytes": 5103,
+      "path": "tests/test_future_frame.py",
+      "sha256": "776ea1bfa56a1bf5efa4c7c3e4733564623ed8d48aba8c323434f44404915807"
+    },
+    {
+      "bytes": 2334,
+      "path": "tests/test_natural_idm_probe.py",
+      "sha256": "c1841cef029d74a466a2062cb57b451a712d7c1d76d0457f9f3a2497958190dc"
+    },
+    {
+      "bytes": 4216,
+      "path": "tests/test_natural_language_idm.py",
+      "sha256": "a64413880d2c249e993dd5820bfe00df6ad35460dfaeb87e122940d43d9954c0"
+    },
+    {
+      "bytes": 6002,
+      "path": "tests/test_swirl_pam.py",
+      "sha256": "0f43f13baf4ba201f9c3dc84ffb65c7b967c9e8fc0171bab182a56e4d5c0ee8a"
+    },
+    {
+      "bytes": 5347,
+      "path": "tests/test_transition_idm.py",
+      "sha256": "089db6af6b14b62751927df6774e38be891c3dbe293d151e8cf327d23601cc16"
+    }
+  ],
+  "local_compatibility_additions": [
+    {
+      "bytes": 44,
+      "path": "pytest.ini",
+      "sha256": "4d5193eb36807e4622451417a9fe7bea71e7307137cd05cc214332e514fd9527"
+    },
+    {
+      "bytes": 2334,
+      "path": "src/ssim_compat.py",
+      "sha256": "4098b4d9b67ac1caa5045fed09f00796840ba5ac52a24ca6d57ce19db9feadb0"
+    }
+  ],
+  "merge_policy": "rsync --ignore-existing; local pre-existing/newer files retained",
+  "schema": "shared-import-manifest-v1",
+  "snapshot": {
+    "bytes": 5144682,
+    "files": 50,
+    "tree_sha256": "1e9565ee71dd417c1508cffc4ade20b5ca0588be809c40223215a4c1fc8b1075"
+  },
+  "source_repository": "/DATA/DATANAS1/wangh/swirl-with-pam"
+}

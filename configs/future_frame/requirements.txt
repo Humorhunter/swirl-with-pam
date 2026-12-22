@@ -1,0 +1,3 @@
+# Additional lightweight TFRecord reader; core torch/transformers/peft use swirl.
+tfrecord==1.14.6
+crc32c==2.9.post0

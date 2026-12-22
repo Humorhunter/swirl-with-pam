@@ -1,0 +1,247 @@
+{
+  "name": "paper_pam",
+  "defaults": {
+    "dataset_root": "${SWIRL_DATASET_ROOT:-datasets/PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes}",
+    "model_path": "${SWIRL_MODEL_DIR:-models/Gemma_2B_Liquid}",
+    "output_root": "${SWIRL_EXPERIMENT_ROOT:-outputs/paper_pam}",
+    "python": "${SWIRL_PYTHON:-python}",
+    "context_len": 3,
+    "gen_len": 2,
+    "idp_reward_model_path": "${SWIRL_IDP_REWARD_MODEL_DIR:-models/Gemma_2B_Liquid_idp_reward}",
+    "fdm_reward_model_path": "${SWIRL_FDM_REWARD_MODEL_DIR:-models/Gemma_2B_Liquid_fdm_reward}",
+    "tracking": {
+      "project": "${SWIRL_TRACK_PROJECT:-swirl-paper-pam}",
+      "mode": "${SWIRL_TRACK_MODE:-auto}",
+      "group": "${SWIRL_TRACK_GROUP:-paper_pam}",
+      "tags": ["paper", "pam", "three-body"]
+    }
+  },
+  "rounds": [
+    [
+      {
+        "name": "audit_data",
+        "type": "audit_data",
+        "mode": "all",
+        "require_splits": ["train", "val"],
+        "max_samples_per_dataset": 200
+      },
+      {
+        "name": "build_trajectory",
+        "type": "build_trajectory",
+        "context_len": 3,
+        "gen_len": 2
+      },
+      {
+        "name": "build_sft",
+        "type": "build_sft",
+        "tasks": ["fdm", "idm", "pam"],
+        "splits": ["train", "val"]
+      },
+      {
+        "name": "reward_audit",
+        "type": "audit_reward",
+        "dataset_path": "${dataset_root}/tokenized/trajectory_pam/val/hf_dataset",
+        "reward_model_path": "${fdm_reward_model_path}",
+        "policy_model_path": "initial",
+        "ref_model_path": "initial",
+        "max_samples": 64,
+        "device": "auto",
+        "allow_failure": false
+      },
+      {
+        "name": "sft",
+        "type": "sft",
+        "model_path": "initial",
+        "data_path": "${dataset_root}/tokenized/trajectory_sft",
+        "args": {
+          "num_epochs": 1,
+          "batch_size": 1,
+          "gradient_accumulation": 8,
+          "lr": 2e-05,
+          "max_length": 4096,
+          "seed": 42,
+          "log_interval": 10,
+          "save_interval": 100
+        }
+      },
+      {
+        "name": "train_fdm",
+        "type": "train_fdm",
+        "model_path": {"source": "stage", "name": "sft"},
+        "reward_model_path": "${idp_reward_model_path}",
+        "ref_model_path": "initial",
+        "eval_dataset_path": "${dataset_root}/tokenized/trajectory_fdm/val/hf_dataset",
+        "args": {
+          "gen_len": 2,
+          "seed": 42,
+          "learning_rate": 1e-06,
+          "num_train_epochs": 1,
+          "per_device_train_batch_size": 1,
+          "gradient_accumulation_steps": 4,
+          "num_generations": 4,
+          "chunk_size": 1,
+          "gradient_checkpointing": true,
+          "bf16": true,
+          "logging_steps": 1,
+          "save_steps": 50,
+          "warmup_steps": 20,
+          "lr_scheduler_type": "cosine",
+          "beta": 0.04
+        }
+      },
+      {
+        "name": "train_idm",
+        "type": "train_idm",
+        "model_path": {"source": "stage", "name": "sft"},
+        "reward_model_path": "${fdm_reward_model_path}",
+        "ref_model_path": "initial",
+        "eval_dataset_path": "${dataset_root}/tokenized/trajectory_idm/val/hf_dataset",
+        "args": {
+          "seed": 42,
+          "learning_rate": 1e-06,
+          "num_train_epochs": 1,
+          "per_device_train_batch_size": 1,
+          "gradient_accumulation_steps": 4,
+          "num_generations": 4,
+          "chunk_size": 1,
+          "max_completion_length": 128,
+          "our_temperature": 0.8,
+          "our_top_p": 0.9,
+          "gradient_checkpointing": true,
+          "bf16": true,
+          "logging_steps": 1,
+          "save_steps": 50,
+          "warmup_steps": 20,
+          "lr_scheduler_type": "cosine",
+          "beta": 0.04
+        }
+      },
+      {
+        "name": "train_pam",
+        "type": "train_pam",
+        "model_path": {"source": "stage", "name": "sft"},
+        "reward_model_path": "${fdm_reward_model_path}",
+        "idp_reward_model_path": "${idp_reward_model_path}",
+        "ref_model_path": "initial",
+        "eval_dataset_path": "${dataset_root}/tokenized/trajectory_pam/val/hf_dataset",
+        "args": {
+          "fdm_reward_weight": 1.0,
+          "idp_reward_weight": 0.25,
+          "seed": 42,
+          "learning_rate": 1e-06,
+          "num_train_epochs": 1,
+          "per_device_train_batch_size": 1,
+          "gradient_accumulation_steps": 4,
+          "num_generations": 4,
+          "chunk_size": 1,
+          "max_completion_length": 128,
+          "our_temperature": 0.8,
+          "our_top_p": 0.9,
+          "gradient_checkpointing": true,
+          "bf16": true,
+          "logging_steps": 1,
+          "save_steps": 50,
+          "warmup_steps": 20,
+          "lr_scheduler_type": "cosine",
+          "beta": 0.04
+        }
+      },
+      {
+        "name": "train_three_body",
+        "type": "train_three_body",
+        "model_path": {"source": "stage", "name": "sft"},
+        "fdm_checkpoint": {"source": "stage", "name": "train_fdm"},
+        "idm_checkpoint": {"source": "stage", "name": "train_idm"},
+        "pam_checkpoint": {"source": "stage", "name": "train_pam"},
+        "args": {
+          "num_iterations": 3,
+          "steps_per_phase": 50,
+          "per_device_batch_size": 1,
+          "num_generations": 4,
+          "chunk_size": 1,
+          "learning_rate": 1e-06,
+          "beta": 0.04,
+          "gen_len": 2,
+          "gradient_checkpointing": true,
+          "max_completion_length": 128,
+          "our_temperature": 0.8,
+          "our_top_p": 0.9,
+          "reward_weights": [1.0, 1.0],
+          "seed": 42,
+          "resume_from_checkpoint": false
+        }
+      },
+      {
+        "name": "eval_fdm",
+        "type": "eval",
+        "task": "fdm",
+        "mode": "teacher_forced",
+        "model_path": {"source": "stage", "name": "train_fdm"},
+        "data_path": "${dataset_root}/tokenized/trajectory_fdm/val/hf_dataset",
+        "max_samples": 200
+      },
+      {
+        "name": "eval_idm",
+        "type": "eval",
+        "task": "idm",
+        "mode": "teacher_forced",
+        "model_path": {"source": "stage", "name": "train_idm"},
+        "data_path": "${dataset_root}/tokenized/trajectory_idm/val/hf_dataset",
+        "max_samples": 200
+      },
+      {
+        "name": "eval_pam",
+        "type": "eval",
+        "task": "pam",
+        "mode": "teacher_forced",
+        "model_path": {"source": "stage", "name": "train_pam"},
+        "data_path": "${dataset_root}/tokenized/trajectory_pam/val/hf_dataset",
+        "max_samples": 200
+      },
+      {
+        "name": "eval_threebody_fdm",
+        "type": "eval",
+        "task": "fdm",
+        "mode": "pam_rollout",
+        "model_path": {
+          "source": "three_body",
+          "name": "train_three_body",
+          "phase": "fdm"
+        },
+        "pam_model_path": {
+          "source": "three_body",
+          "name": "train_three_body",
+          "phase": "pam"
+        },
+        "data_path": "${dataset_root}/tokenized/trajectory_fdm/val/hf_dataset",
+        "max_samples": 200
+      },
+      {
+        "name": "eval_threebody_pam",
+        "type": "eval",
+        "task": "pam",
+        "mode": "teacher_forced",
+        "model_path": {
+          "source": "three_body",
+          "name": "train_three_body",
+          "phase": "pam"
+        },
+        "data_path": "${dataset_root}/tokenized/trajectory_pam/val/hf_dataset",
+        "max_samples": 200
+      },
+      {
+        "name": "aggregate_eval",
+        "type": "aggregate",
+        "inputs": [
+          "eval_fdm",
+          "eval_idm",
+          "eval_pam",
+          "eval_threebody_fdm",
+          "eval_threebody_pam"
+        ],
+        "bootstrap_samples": 1000,
+        "bootstrap_seed": 42
+      }
+    ]
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "version": "1.0.0",
+  "threshold": 0.12549019607843137,
+  "calibration_evidence": "outputs/domino_action_free_stage1/data/motion_calibration.json; 64 distinct train runs, frozen before validation/test masks",
+  "threshold_units": "mean absolute RGB difference / 255",
+  "threshold_selection": "Otsu on 64 train-only transitions; clip to preregistered [8/255,32/255]; freeze before val/test masks",
+  "threshold_min": 0.03137254901960784,
+  "threshold_max": 0.12549019607843137,
+  "color_space": "sRGB_encoded_float_0_1",
+  "channel_reduction": "mean_absolute_difference",
+  "dilation_radius": 1,
+  "minimum_component_size": 4,
+  "valid_image_region_xyxy": [0, 112, 512, 400],
+  "density_bounds": [0.0001, 0.4],
+  "density_policy": "flag_only_keep_all_samples; empty mask gives zero motion loss",
+  "pooling": "16x16 maximum; row-major only after real VQ encode validation",
+  "calibration_transitions": 64,
+  "image_size": 512,
+  "grid_size": 32,
+  "seed": 42
+}

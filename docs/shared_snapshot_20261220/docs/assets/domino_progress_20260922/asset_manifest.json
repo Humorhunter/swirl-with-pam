@@ -1,0 +1,72 @@
+[
+  {
+    "file": "2630_input.png",
+    "source": "/villa/wanghao26/swirl-with-pam/outputs/domino_temporal_v3/20260920T145152Z/data/frames/dominoes/dominoes_21b8d802_2630/0030.png",
+    "sha256": "b62f534f4708616d92ea933a9cec59e1014acf5d7c085396efc68f5d11d592ba"
+  },
+  {
+    "file": "2630_gt_1.png",
+    "source": "/villa/wanghao26/swirl-with-pam/outputs/domino_temporal_v3/20260920T145152Z/data/frames/dominoes/dominoes_21b8d802_2630/0045.png",
+    "sha256": "199537c422c02ad666b38a2dc76feb1d306a11ad2da5e46115eac9b9ecb7cece"
+  },
+  {
+    "file": "2630_sparse_1.png",
+    "source": "/villa/wanghao26/swirl-with-pam/outputs/domino_data_rebuild/20260920T083605Z/UNIFORM/dev/dominoes_21b8d802_2630_start0/future_1.png",
+    "sha256": "37e353ac266f7b29215a0b0376fcd0bf949a2bd522781e62f2d4cc59481f3ac6"
+  },
+  {
+    "file": "2630_dense_1.png",
+    "source": "/villa/wanghao26/swirl-with-pam/outputs/domino_temporal_v3/20260920T145152Z/DENSE/dev/dominoes_21b8d802_2630_start0/future_1.png",
+    "sha256": "223f8f9978af8b47ae2a0616076c05c926a359c39e3d1908ce8c5098e2c6d359"
+  },
+  {
+    "file": "2630_gt_2.png",
+    "source": "/villa/wanghao26/swirl-with-pam/outputs/domino_temporal_v3/20260920T145152Z/data/frames/dominoes/dominoes_21b8d802_2630/0060.png",
+    "sha256": "a2da6ce53674468178e9b3fa1915a885108a92d52bc65ed8d66f80ef73256cae"
+  },
+  {
+    "file": "2630_sparse_2.png",
+    "source": "/villa/wanghao26/swirl-with-pam/outputs/domino_data_rebuild/20260920T083605Z/UNIFORM/dev/dominoes_21b8d802_2630_start0/future_2.png",
+    "sha256": "37e353ac266f7b29215a0b0376fcd0bf949a2bd522781e62f2d4cc59481f3ac6"
+  },
+  {
+    "file": "2630_dense_2.png",
+    "source": "/villa/wanghao26/swirl-with-pam/outputs/domino_temporal_v3/20260920T145152Z/DENSE/dev/dominoes_21b8d802_2630_start0/future_2.png",
+    "sha256": "223f8f9978af8b47ae2a0616076c05c926a359c39e3d1908ce8c5098e2c6d359"
+  },
+  {
+    "file": "8141_input.png",
+    "source": "/villa/wanghao26/swirl-with-pam/outputs/domino_temporal_v3/20260920T145152Z/data/frames/dominoes/dominoes_21b8d802_8141/0045.png",
+    "sha256": "6c9696f4b89e6884a9ce76e9f3a55d4519cf2f9cec47d796f0def8302a480509"
+  },
+  {
+    "file": "8141_gt_1.png",
+    "source": "/villa/wanghao26/swirl-with-pam/outputs/domino_temporal_v3/20260920T145152Z/data/frames/dominoes/dominoes_21b8d802_8141/0060.png",
+    "sha256": "fc4a9cbb5fec470373e5058024a6d4a066d49a2542158ac54bba4d10ba06bf26"
+  },
+  {
+    "file": "8141_sparse_1.png",
+    "source": "/villa/wanghao26/swirl-with-pam/outputs/domino_data_rebuild/20260920T083605Z/UNIFORM/dev/dominoes_21b8d802_8141_start1/future_1.png",
+    "sha256": "0b414091b21e2bc75c64af19a200b82b86b7355e2c49bac324fc1ee15efcb033"
+  },
+  {
+    "file": "8141_dense_1.png",
+    "source": "/villa/wanghao26/swirl-with-pam/outputs/domino_temporal_v3/20260920T145152Z/DENSE/dev/dominoes_21b8d802_8141_start1/future_1.png",
+    "sha256": "8928bbbcb620ef22f403b37f8394f7f6cc7f67e5bbf5ed902153198bbc5d712d"
+  },
+  {
+    "file": "8141_gt_2.png",
+    "source": "/villa/wanghao26/swirl-with-pam/outputs/domino_temporal_v3/20260920T145152Z/data/frames/dominoes/dominoes_21b8d802_8141/0075.png",
+    "sha256": "976da249c37c5fcf60de7ccffcea84c77eb9f5fe528837c7ec8789523088a1be"
+  },
+  {
+    "file": "8141_sparse_2.png",
+    "source": "/villa/wanghao26/swirl-with-pam/outputs/domino_data_rebuild/20260920T083605Z/UNIFORM/dev/dominoes_21b8d802_8141_start1/future_2.png",
+    "sha256": "0b414091b21e2bc75c64af19a200b82b86b7355e2c49bac324fc1ee15efcb033"
+  },
+  {
+    "file": "8141_dense_2.png",
+    "source": "/villa/wanghao26/swirl-with-pam/outputs/domino_temporal_v3/20260920T145152Z/DENSE/dev/dominoes_21b8d802_8141_start1/future_2.png",
+    "sha256": "8928bbbcb620ef22f403b37f8394f7f6cc7f67e5bbf5ed902153198bbc5d712d"
+  }
+]

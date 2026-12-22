@@ -1,0 +1,11 @@
+history: 1
+horizon: 1
+max_length: 8192
+lr: 0.0001
+full_lr: 0.00002
+lora_rank: 16
+lora_alpha: 32
+batch_size: 1
+gradient_accumulation: 8
+num_epochs: 1
+seed: 42
