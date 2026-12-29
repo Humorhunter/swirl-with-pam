@@ -55,11 +55,21 @@ cross-role scorers and explicit reward/reference separation. The derivation clar
 what a learned prior contributes---reweighting ambiguous plans by history regularities---and
 what it cannot supply: physical information absent from the data likelihood or prior
 support. Because the method is easy to validate with misleading proxies, we pair it with
-data-alignment, reward-validity, copy-aware, and closed-loop evaluation gates, and summarize
-diagnostic failures that motivate them. We provide a staged, resumable experiment pipeline
-with machine-readable tracking and audit artifacts. Accessible physical annotations remain
-unverified and no trained multi-seed three-body checkpoint is available, so this manuscript
-specifies the method and falsification protocol without claiming a positive empirical gain.
+data-alignment, reward-validity, copy-aware, and closed-loop evaluation gates. We implement
+the staged pipeline, complete primary and sensitivity-grid data audits, and train nine locked
+role-specific supervised checkpoints across three seeds. On official validation, supervised
+PAM plan-ranking diagnostics favor true plans over copy, shuffled, length-matched, and
+perturbed controls in every seed (ranking accuracy 0.943--0.946), but frozen FDM reward
+audits fail the pre-registered Gate G2 criteria for the base and all supervised FDM
+checkpoints. After diagnosing the v1/v2 control and ordering failures, a frozen v3 protocol
+using schema-valid static JSON controls and a CE-anchored ordinal triplet FDM objective
+passes every common and nested check in all three seeds (256/256 nested-order wins per
+seed), so Gate G2 passes under v3. The frozen G4 protocol then launched the three-body
+GRPO arms across three seeds; at the dated status snapshot, seven of nine arm-seed jobs
+have completed training and the remaining two are active, with no validation evaluation
+yet. Accessible physical annotations remain unverified, so we report this diagnostic and
+training-status evidence without claiming a positive PAM-to-FDM or three-body empirical
+gain.
 \end{abstract}
 
 \section{Introduction}
@@ -111,11 +121,17 @@ evidence).
 checks, split and future-leakage guards, reward monotonicity and variance checks, copy
 baselines, closed-loop rollout metrics, and a pre-registered ablation matrix. These gates
 are designed to reject token-format progress that does not correspond to physical behavior.
-\item \textbf{A reproducible implementation and honest empirical status.} The trajectory
+\item \textbf{A reproducible implementation and current diagnostic status.} The trajectory
 framework enforces canonical prompts, per-frame token accounting, explicit reward/reference
-separation, and split guards, and its local suite passes 207 tests. We also document why
-currently accessible data cannot support a physical-mechanism claim and why no positive
-three-body result is reported.
+separation, and split guards, and its local suite passes 241 tests. We train nine locked
+role-SFT checkpoints (FDM, IDM, PAM across three seeds), audit the primary and sensitivity
+data, and report completed PAM ranking diagnostics. Initial and v1/v2 FDM reward audits
+failed Gate G2, but a fresh frozen v3 protocol with a CE-anchored ordinal triplet objective
+passes all common and nested checks in all three seeds (256/256 nested-order wins per seed).
+Following that pass, a frozen G4 protocol launched nine matched three-body GRPO arm-seed
+jobs; seven have completed training and two remain active at the dated status snapshot, with
+no validation evaluation yet. We also document why currently accessible data cannot support
+a physical-mechanism claim and why no positive three-body result is reported.
 \end{enumerate}
 
 The paper is deliberately a method-and-protocol contribution at this stage. Section~2
@@ -524,9 +540,11 @@ The primary data are Dominoes multi-step interaction videos with trajectory-isol
 validation, and held-out ID/OOD test splits. Early development pilots used a small subset
 for engineering; they are not used for final claims. MOVi-A is used for interface smoke tests
 and a separate generalization check. Every dataset builder writes the window definition, split
-manifest, frame indices, action source, and provenance hash. Physics-derived labels are
-admitted only after the alignment audit; otherwise the IDM/PAM targets are RGB-derived
-descriptions explicitly labeled as weak proxies, not physical mechanism truth.
+manifest, frame indices, action source, and provenance hash. Three sensitivity-grid stagings
+$((C,N)\in\{(1,2),(2,2),(3,3)\})$ also pass the same data audits; they are data-readiness
+only and have not been trained. Physics-derived labels are admitted only after the
+alignment audit; otherwise the IDM/PAM targets are RGB-derived descriptions explicitly
+labeled as weak proxies, not physical mechanism truth.
 
 \subsection{Arms and ablations}
 
@@ -618,10 +636,11 @@ after the pipeline and gates are frozen.
 \section{Empirical Status and Diagnostic Evidence}
 \label{sec:status}
 
-This version does not claim a positive PAM or three-body empirical result. The readable
-evidence in our local snapshot consists of diagnostic and engineering findings. We summarize
-them here because they determine why the method is formulated and gated as above, and record
-the full numbers in Appendix~\ref{app:evidence}.
+This version does not claim a positive PAM-to-FDM or three-body empirical result. The evidence
+consists of completed supervised role diagnostics, a reward-validity gate that passes only
+under its frozen v3 intervention, and an in-progress G4 training run. We summarize the
+completed evidence here because it determines why the method is formulated and gated as
+above, and record provenance in Appendix~\ref{app:evidence}.
 
 \textbf{Loss fit is not rollout physics.} In an eight-trajectory Dominoes overfit diagnostic,
 teacher-forced global cross-entropy fell from 0.831 to 0.0069 on the training trajectories,
@@ -644,6 +663,61 @@ copy-aware.
   \label{fig:diagnostic}
 \end{figure}
 
+\textbf{Role-SFTs, supervised PAM ranking, and the failed reward gate.} Nine locked
+role-specific supervised checkpoints (FDM, IDM, PAM for seeds 42--44) were trained on the
+primary $(C,N)=(3,2)$ training split with frozen evaluation on official validation; test splits
+were not used. Validation cross-entropy (seeds 42/43/44) was 0.6123/0.6114/0.6115 for FDM,
+0.1001/0.1004/0.1000 for IDM, and 0.0671/0.0665/0.0666 for PAM. On the full 3,168-window
+validation split, a supervised PAM plan-ranking diagnostic (E15) assigns lower NLL to true
+plans (0.0664--0.0671) than to copy (0.1456--0.1576), shuffled (0.1910--0.1985),
+length-matched (0.1912--0.1988), and perturbed controls (0.5930--0.8851 and
+0.7234--0.8421) in every seed; ranking accuracy is 0.9433--0.9459 and true-is-best
+0.7891--0.7967. Paired run-cluster bootstrap 95\% intervals (2,000 resamples, 792 run
+clusters) for the true-versus-control improvements exclude zero, while perturbation-severity
+ordering is inconsistent across seeds. This is teacher-forced trajectory-ranking evidence,
+not closed-loop or GRPO evidence.
+
+In contrast, the initial frozen FDM reward audits fail pre-registered Gate G2 for the base
+FDM and all three supervised FDM checkpoints (E11/E14): every seed returns
+\texttt{passed=false}. After SFT, the true-minus-copy deltas are only
+$+0.000244/-0.000015/+0.000168$ for seeds 42/43/44, and the shuffled, length-matched, and
+perturbation-ordering criteria fail. Supervised fitting therefore did not initially repair
+action-conditioned reward validity. A frozen v1 recovery protocol (E20/E21) tested an
+action-contrastive objective on 128 disjoint validation transitions; two seeds passed, but
+seed 44 failed strict nested ordering by 0.000221, and the v1 control literal was
+out-of-distribution. A frozen v2 protocol (E22) replaced it with canonical schema-valid
+static JSON controls and a proportional majority rule on 256 fresh runs; only one of three
+seeds passed nested checks. Development diagnosis then showed that an unanchored nested
+triplet objective can drift to unbounded perturbed-plan CE (static-plan score clamped to
+$-10$); adding positive CE anchors on perturbed rows fixed the development drift. Under the
+fresh frozen v3 protocol (E23; 256 new one-per-run transitions, disjoint from all old
+audits and v1/v2), all three anchored seeds pass every common and nested check: true-minus-
+copy deltas are $+0.001534/+0.000919/+0.001225$ with all paired 95\% CI lower bounds above
+zero, and both \texttt{perturb\_1} $>$ \texttt{perturb\_2} and true-chain ordering win on
+256/256 transitions in every seed (mean gaps $+0.032001/+0.031479/+0.032604$, CI lows all
+above $+0.0308$). Gate G2 passes under v3; v1 and v2 remain failed. The available IDM role
+evaluations for seeds 42/43/44 (E17/E19) have 12,672 records each, teacher NLL
+0.100091/0.100435/0.100007, and 100\% format validity; however their free-running generation
+used a 128-token cap while the mean target plan has 227.68 tokens, so the zero exact match
+and 0.5097--0.5098 normalized edit distances are truncation-confounded and are not
+interpreted as unconstrained plan-recovery failure.
+
+\textbf{Three-body GRPO training status (E24/E25).} After G2 passed under v3, the frozen G4
+revision-2 protocol (2026-12-28T08:22:11Z) fixed nine jobs: three arms (two-body; three-body
+without $R_{\mathrm{PAM}}$; full three-body with $R_{\mathrm{PAM}}$) times seeds 42--44 and
+450 optimizer steps per job, with validation-only model selection and no test-split access.
+Training launched at 08:22:35Z with eight concurrent GPUs; the ninth job (\texttt{full},
+seed 44) started at 02:43:02Z after a GPU freed. At the 2026-12-29T08:00Z snapshot, seven
+jobs had completed all 450 optimizer steps with return code 0 (all three two-body jobs, all
+three without-$R_{\mathrm{PAM}}$ jobs, and \texttt{full}, seed 42), while the remaining two full-arm jobs
+were active: seed 43 at 422/450 steps (PAM, iteration 2, 22/50) and seed 44 at 369/450
+(IDM, iteration 2, 19/50). Across all nine jobs, 3,941/4,050 planned optimizer steps were
+logged, with no reported error or OOM event. No validation evaluation has been run, and
+training completion is not evaluation. Earlier phase-level telemetry (E24) was noisy,
+included occasional zero-variance reward groups (phase-average fraction up to 0.187), and is
+not a validation or hypothesis-test result; no mid-run protocol change was made. The full
+suite reports 241 passing tests (E25).
+
 \textbf{Physical labels are not ready.} The physics-factorized schema audit preserved 8,779
 runs and 70,232 transitions, but zero samples passed all gates for SFT: raw physical state
 times are not verified against RGB frames, and contact, external-force, and intervention
@@ -652,40 +726,59 @@ SFT audit are \texttt{unknown}. Consequently, mechanism accuracy, contact F1, an
 accuracy are undefined on those samples; reporting format exact match or low token loss as
 physical capability is prohibited.
 
-\textbf{Software state.} The local implementation has canonical prompt builders, split
-guards, per-frame \texttt{<eoi>} accounting, explicit reward/reference checkpoint resolution,
-a PAM-to-FDM rollout evaluator, a real-model FDM smoke path, and a resumable staged
-experiment pipeline, and its test suite passes 207 tests under the documented environment. This establishes engineering readiness for the
-staged protocol, not scientific validation of the method. No trained PAM or three-body
-checkpoint is currently available in the readable artifact set, so all H1--H4 cells remain
-pending rather than filled with diagnostic surrogates.
+\textbf{Software and data state.} The local implementation has canonical prompt builders,
+split guards, per-frame \texttt{<eoi>} accounting, explicit reward/reference checkpoint
+resolution, a PAM-to-FDM rollout evaluator, a real-model FDM smoke path, and a resumable
+staged experiment pipeline; its test suite passes 241 tests in the documented environment
+(E18/E21/E23/E25). The primary and three sensitivity-grid data stages pass schema/split/VQ
+audits. These establish engineering and data readiness, not scientific validation. Nine
+role-SFT checkpoints, three v3 anchored recovery checkpoints, and final checkpoints from
+seven G4 arm-seed jobs exist; two G4 full-arm jobs remain active, and no validation,
+closed-loop PAM-to-FDM, or locked-test evaluation is available; H2--H4 remain pending or
+blocked. Gate G2 passes under the frozen v3 recovery protocol, while its initial and v1/v2
+audits remain failed.
 
 \section{Limitations}
 
 The method has several limitations. First, a prior over plans cannot create missing evidence:
 if the data likelihood does not distinguish two plans, PAM can favor the more frequent or
 more regular one, which may be wrong in a new physical regime. Second, the reciprocal GRPO
-objective can be gamed if the frozen IDM or FDM is weak; our reward audit reduces but does
-not eliminate this risk. Third, the current physical supervision is insufficient for
-state-level claims, so any future positive result must add independently verified labels or
-an accepted physical simulator evaluator. Fourth, the accessible diagnostic pilots use a
-single training seed and reused development data; their null results are scoped to those
-settings. Fifth, some shared October/November artifacts were not readable by this account
-and are excluded rather than reconstructed. Finally, the local repository has no trained
-three-body checkpoint and no multi-seed evidence; H1--H4 are explicitly pending.
+objective can be gamed if the frozen IDM or FDM is weak; our initial and v1/v2 FDM reward
+audits failed Gate G2, and only the later frozen v3 CE-anchored ordinal triplet intervention
+passes all common and nested checks in all three seeds. That validates the reward-gate
+criterion on fresh validation, but G4 training using $R_{\mathrm{PAM}}$ has no evaluated
+outcome, so it is not evidence of a downstream training gain. Interim G4 telemetry also
+includes occasional zero-variance reward groups (phase-average fraction up to 0.187), which
+skip updates and reduce effective sample use. Third, physical supervision is insufficient
+for state-level claims, so any future positive result must add independently verified labels
+or an accepted simulator evaluator. Fourth, role-SFT ranking results are teacher-forced
+diagnostics, not closed-loop outcomes, and the available IDM free-running evaluation is
+confounded by a 128-token generation cap shorter than the target plan. Fifth, older
+accessible pilots use a single seed and reused development data, and unreadable
+October/November artifacts are excluded. Finally, although seven G4 arm-seed jobs have
+completed all 450 steps, there is no validation, closed-loop, or locked-test evidence;
+H2--H4 are pending or blocked rather than established.
 
 \section{Conclusion}
 
 We recast PAM as a history-conditioned latent action prior inside a joint variational model
-of future observations and action plans. The resulting ELBO, posterior reweighting identity,
+of future observations and action plans. The ELBO, posterior reweighting identity,
 conditional mutual information bound, and GRPO instantiation clarify what a learned prior
-contributes and what it cannot supply. The method is paired with data-alignment, reward
-validity, copy-aware evaluation, and a staged ablation protocol designed to reject attractive
-but non-physical progress. The diagnostic evidence we can read shows why such caution is
-necessary: losses and formats can improve while rollouts copy, and physical labels are not
-yet trustworthy. The next contribution must be empirical---a multi-seed, held-out
-three-body evaluation that clears the stated gates---and the repository now provides the
-reproducible starting point for that test.
+contributes and what it cannot supply. The staged implementation adds a sharper,
+evidence-limited conclusion. Supervised PAM ranking separates true plans from matched
+controls across three seeds on validation, showing that a trajectory-level prior over plans
+is learnable in this diagnostic setting; however, the initial frozen FDM reward audit fails
+Gate G2 for the base model and every supervised checkpoint, with negligible true-over-copy
+margins and inconsistent perturbation ordering. Frozen v1 and v2 recovery audits still
+failed the pre-registered gate. A fresh frozen v3 protocol, using schema-valid static JSON
+controls and a CE-anchored ordinal triplet FDM objective, then passes every common and
+nested check in all three seeds with perfect nested ordering on its 256-transition fresh
+subset, so Gate G2 passes under v3. The frozen G4 protocol has now launched the three-body
+GRPO arms; seven of nine arm-seed jobs had completed all 450 steps at the dated snapshot and
+two remained active, but no validation evaluation had been run, so training completion is not
+yet a result. We therefore report the method, data/software readiness, completed diagnostics,
+a validated reward gate, and training-status evidence rather than a positive PAM or three-body
+gain, and physical-state claims stay blocked by missing verified labels.
 
 \bibliographystyle{plainnat}
 \bibliography{refs}
@@ -763,7 +856,7 @@ TMPDIR=/dev/shm/tmp "$PY" -m py_compile \
   src/future_frame/*.py src/natural_language_idm/*.py \
   src/transition_idm/*.py
 \end{verbatim}
-The test suite currently reports 207 passed under the documented environment; the local compatibility
+The test suite currently reports 241 passed under the documented environment; the local compatibility
 fallback for SSIM and the \texttt{pytest.ini} collection path are non-scientific engineering
 additions recorded in \texttt{docs/SHARED\_IMPORT\_20261220.md}. Experiment runs must use the
 staged scripts described in \texttt{scripts/} and emit a dated output directory with
@@ -799,10 +892,23 @@ Physical labels are not ready &
 8,779 runs / 70,232 transitions; 0 samples released for SFT; $>99\%$ mechanism labels unknown;
 RGB/physics offset up to 0.0586\,m in audited run &
 Physics schema audit; no mechanism metric claim \\
-Software readiness only &
-207 local tests pass; canonical prompts, split guard, token audit, reward/reference
-separation; no trained PAM/three-body checkpoint &
-Engineering status; no positive empirical claim \\
+Supervised PAM ranking and role SFTs &
+9 role-SFT checkpoints; E15 true NLL 0.0664--0.0671 vs matched controls; ranking accuracy
+0.943--0.946; paired CIs exclude zero &
+Teacher-forced validation diagnostic; not GRPO/closed-loop \\
+Frozen FDM reward gate (v3 passes) &
+Initial E11/E14 and v1/v2 recovery audits fail; frozen v3 E23 passes all common/nested checks
+in seeds 42/43/44 with 256/256 nested wins per seed and all control CI lower bounds $>0$ &
+G2 passes under v3 \\
+Near-complete three-body GRPO (G4 rev2) &
+Launched 2026-12-28T08:22:35Z: 7/9 arm-seed jobs completed 450 steps with return code 0;
+2 full-arm jobs active (422/450 and 369/450); 3,941/4,050 optimizer steps logged at
+2026-12-29T08:00Z, no reported error/OOM (E25) &
+Status only; no validation or test evaluation yet \\
+Data/software readiness &
+241 tests pass; primary and sensitivity-grid data audits pass; IDM E17/E19 has 128-token
+free-run cap vs 227.68 mean target &
+Engineering/data status; seven trained G4 jobs, no evaluation \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -810,11 +916,13 @@ Engineering status; no positive empirical claim \\
 \section*{NeurIPS Checklist Notes}
 \label{app:checklist}
 
-The paper is a method and protocol manuscript with explicitly pending empirical validation.
+The paper is a method-and-diagnostic manuscript with completed role-SFT evidence, a frozen
+v3 reward-gate pass after earlier failed audits, and in-progress G4 three-body GRPO training.
 No new human-subject data or personally identifiable information were collected. The
 readable data and code provenance are recorded in the local snapshot and evidence ledger;
-unreadable shared artifacts are excluded. All empirical numbers in the appendix are scoped
-to their read artifacts and single-seed caveats. Positive three-body claims are deferred to
-future runs that pass the gates in Section~\ref{sec:gates}.
+unreadable shared artifacts are excluded. All empirical numbers in the appendix are scoped to
+their read artifacts and stated diagnostic caveats. Positive three-body claims are deferred
+to future completed runs that pass the gates in Section~\ref{sec:gates}; G2 passes under v3,
+but no completed G4 outcome or GRPO/three-body positive claim is made.
 
 \end{document}

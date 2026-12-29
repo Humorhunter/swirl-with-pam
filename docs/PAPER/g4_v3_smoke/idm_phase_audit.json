@@ -1,0 +1,61 @@
+{
+  "arm": "full",
+  "phase": "idm",
+  "iteration": 0,
+  "policy_path": "outputs/paper_pam/roles/c3n2/sft_idm_s42/final",
+  "final_checkpoint": "outputs/paper_pam/g4_v3/smoke/full_s42/idm_iter0/final",
+  "checkpoint_fingerprint": "505bf6bf4182af777f8998323d6eb4295a17c021a1a0f7e5a05bef247dcffc8d",
+  "optimizer_steps": 1,
+  "target_optimizer_steps": 1,
+  "peak_gpu_memory_gb": 55.97270917892456,
+  "generated_tokens": 512,
+  "generated_sequences": 4,
+  "mean_completion_tokens": 128.0,
+  "zero_variance_groups": 0,
+  "total_groups": 1,
+  "zero_variance_group_fraction": 0.0,
+  "completion_unique_fraction_mean": 1.0,
+  "reward_components": [
+    {
+      "key": "fdp",
+      "weight": 1.0,
+      "checkpoint_path": "outputs/paper_pam/g4_v3/smoke/full_s42/fdm_iter0/final"
+    },
+    {
+      "key": "pam",
+      "weight": 1.0,
+      "checkpoint_path": "outputs/paper_pam/roles/c3n2/sft_pam_s42/final"
+    }
+  ],
+  "role_initialization": {
+    "arm": "full",
+    "required_roles": [
+      "fdm",
+      "idm",
+      "pam"
+    ],
+    "resolved_paths": {
+      "fdm": "/data/swirl-with-pam/repo/outputs/paper_pam/g4_v3/smoke/full_s42/fdm_iter0/final",
+      "idm": "/data/swirl-with-pam/repo/outputs/paper_pam/roles/c3n2/sft_idm_s42/final",
+      "pam": "/data/swirl-with-pam/repo/outputs/paper_pam/roles/c3n2/sft_pam_s42/final"
+    },
+    "fingerprints": {
+      "fdm": "fb99e3278e3c6bdacb52eec089810c5ce60546a4d3b02d4acfd2abd963748393",
+      "idm": "943121a7679c5995c55ae23d65a4a45dc652136155d01a6be990ef7ca6500d20",
+      "pam": "6486b4d479a5caedd85ee3434720c2e590a2d103c8ec15e1ad8164a800079c16"
+    }
+  },
+  "phase_checkpoint_check": {
+    "policy_path": "/data/swirl-with-pam/repo/outputs/paper_pam/roles/c3n2/sft_idm_s42/final",
+    "reward_paths": [
+      "/data/swirl-with-pam/repo/outputs/paper_pam/g4_v3/smoke/full_s42/fdm_iter0/final",
+      "/data/swirl-with-pam/repo/outputs/paper_pam/roles/c3n2/sft_pam_s42/final"
+    ],
+    "policy_fingerprint": "943121a7679c5995c55ae23d65a4a45dc652136155d01a6be990ef7ca6500d20",
+    "reward_fingerprints": [
+      "fb99e3278e3c6bdacb52eec089810c5ce60546a4d3b02d4acfd2abd963748393",
+      "6486b4d479a5caedd85ee3434720c2e590a2d103c8ec15e1ad8164a800079c16"
+    ]
+  },
+  "removed_trainer_checkpoints": []
+}

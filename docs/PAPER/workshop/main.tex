@@ -1,0 +1,364 @@
+\documentclass{article}
+
+% 2nd UniWorld Workshop at ICLR 2027, Short & Position track (4 pages main content).
+\usepackage{iclr2027_conference,times}
+\ifdefined\CLEANCOPY\iclrfinalcopy\fi
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{url}
+
+\title{PAM: Predictive Action Models as Physics-Consistent Latent Priors for Video World Models}
+
+\author{%
+  Anonymous Author(s)\\
+  Affiliation\\
+  Address\\
+  \texttt{email@example.com}
+}
+
+\begin{document}
+\maketitle
+\ifdefined\CLEANCOPY\lhead{}\fi
+
+\begin{abstract}
+Video world models must predict multi-step physical evolution, yet action labels are
+scarce and latent actions underdetermined. We study PAM, a history-conditioned
+predictive action model supplying a prior over future plans in a joint forward/inverse
+dynamics formulation: an inverse dynamics model (IDM) infers a plan from a context
+window, a forward dynamics model (FDM) renders futures conditioned on that plan, and PAM
+predicts it from history alone. We derive a variational bound coupling the roles, a
+posterior-reweighting identity, a conditional mutual information bound for reciprocal
+updates, and a GRPO instantiation with frozen cross-role scorers, separating what a
+prior can contribute---reweighting ambiguous plans by history regularities---from what
+it cannot: physical information absent from the likelihood or prior support. We train
+nine locked role-SFT checkpoints across three seeds and audit primary and sensitivity
+data. Supervised PAM ranking favors true plans over matched controls, but initial frozen FDM
+reward audits fail Gate G2. Frozen v1/v2 recovery audits also fail; under a fresh frozen v3
+protocol using schema-valid static JSON controls and a CE-anchored ordinal triplet FDM
+objective, all three seeds pass every common and nested check with 256/256 nested-order
+wins per seed, so Gate G2 passes under v3. A frozen G4 protocol has launched nine
+three-body GRPO arm-seed jobs; at the dated snapshot seven have completed training and two
+remain active, none has been evaluated, physical annotations are unverified, and no
+positive PAM-to-FDM or three-body gain is claimed.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Video world models predict future observations from a context and, ideally, an action
+interface. Learning that interface from raw video is attractive, but the observed future
+is compatible with many action plans. Existing latent-action world models learn actions
+jointly with dynamics: Genie~\citep{bruce2024genie} pairs a video tokenizer and dynamics
+model with a latent action model, while SWIRL~\citep{qiu2026swirl} alternates a forward
+world model (FWM) and an inverse dynamics model (IDM), each scoring the other with GRPO.
+
+We recast the missing ingredient as a \emph{prior over plans}. PAM is a history-conditioned
+predictive action model $p_\psi(Z\mid H)$ that proposes or reweights future action plans $Z$
+from context $H$. The IDM $q_\phi(Z\mid H,Y)$ is an amortized posterior used during training;
+the FDM $p_\theta(Y\mid H,Z)$ renders futures conditioned on a plan. At inference, PAM needs
+only $H$, so it supplies the plan distribution that an FDM rollout otherwise lacks. This is
+also its limit: a history-only prior cannot create evidence absent from the data, the FDM
+likelihood, or the plan support.
+
+Our contributions are:
+\begin{enumerate}
+\item a latent-plan probabilistic formulation with three explicit roles (FDM, IDM, PAM), an
+  evidence lower bound (ELBO), a posterior-reweighting identity, and a conditional mutual
+  information (CMI) lower bound for reciprocal updates;
+\item a GRPO instantiation with frozen cross-role scorers and explicit reward/reference
+  separation, together with assumptions under which prior reweighting is interpretable;
+\item a diagnostic account of why token fit and format accuracy are insufficient, and a
+  pre-registered staged protocol with data, reward, copy-aware, and closed-loop gates;
+\item an honest status: 241 tests pass, nine role-SFT checkpoints, three-seed PAM
+  plan-ranking, and a frozen v3 G2 recovery audit that passes all common and nested checks
+  in all three seeds exist; a frozen G4 three-body GRPO protocol has launched nine arm-seed
+  jobs (seven completed and two active at the dated snapshot), none has been evaluated, and
+  no positive three-body result is claimed.
+\end{enumerate}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.82\linewidth]{figures/pam_architecture.pdf}
+  \caption{PAM as a latent action prior. The IDM provides a future-conditioned posterior
+  during training; the history-only PAM supplies the prior used to propose or reweight plans
+  at inference; the FDM renders futures conditioned on a plan.}
+  \label{fig:architecture}
+\end{figure}
+
+\section{Method}
+\label{sec:method}
+
+\paragraph{Transition windows.}
+A transition is $T_i=(O_i,A_i,O_{i+1})$. A window with $C$ past and $N$ future transitions
+starts at $s$ and contains observations $O_s,\ldots,O_{s+C+N}$ and actions
+$A_s,\ldots,A_{s+C+N-1}$. Define
+\begin{align}
+  H &= (O_s,\ldots,O_{s+C},A_s,\ldots,A_{s+C-1}), \nonumber\\
+  Y &= (O_{s+C+1},\ldots,O_{s+C+N}), \quad
+  Z = (A_{s+C},\ldots,A_{s+C+N-1}).
+  \label{eq:variables}
+\end{align}
+All three roles share the same window, transition identifier, run identifier, and split.
+Future observations start at $O_{s+C+1}$; the context frame is never repeated as a target.
+
+\paragraph{Three conditionals.}
+The FDM, IDM, and PAM are
+\begin{equation}
+  \text{FDM: } p_\theta(Y\mid H,Z), \qquad
+  \text{IDM: } q_\phi(Z\mid H,Y), \qquad
+  \text{PAM: } p_\psi(Z\mid H).
+  \label{eq:roles}
+\end{equation}
+PAM may use past actions or visual history; the probabilistic role is unchanged, but
+the conditioning set must be reported.
+
+\paragraph{Evidence lower bound.}
+Consider the generative model $p_\psi(Z\mid H)p_\theta(Y\mid H,Z)$. For any conditional
+$q_\phi(Z\mid H,Y)$,
+\begin{equation}
+\begin{aligned}
+  \log \int p_\psi(Z\mid H)p_\theta(Y\mid H,Z)\,dZ
+  \;\ge\;&
+  \mathbb{E}_{q_\phi(Z\mid H,Y)}\big[\log p_\theta(Y\mid H,Z)\big]\\
+  &-\mathrm{KL}\big(q_\phi(Z\mid H,Y)\,\|\,p_\psi(Z\mid H)\big).
+\end{aligned}
+  \label{eq:elbo}
+\end{equation}
+The negative right-hand side is the joint training loss. For fixed FDM and PAM, the
+KL-minimizing posterior is
+\begin{equation}
+  q_\phi^\star(Z\mid H,Y)
+  =\frac{p_\psi(Z\mid H)p_\theta(Y\mid H,Z)}
+         {\int p_\psi(Z'\mid H)p_\theta(Y\mid H,Z')\,dZ'}.
+  \label{eq:posterior}
+\end{equation}
+Thus PAM reweights plans by compatibility with history. A plan with zero likelihood under
+either factor receives zero posterior mass regardless of training duration: the prior can
+redistribute probability among supported plans, but cannot create support.
+
+\paragraph{Reciprocal objective.}
+To reward an FDM for producing futures an IDM can invert, write the conditional mutual
+information $I_{p_{\psi,\theta}}(Y;Z\mid H)$. For any inverse model $q_\phi$,
+\begin{equation}
+  I_{p_{\psi,\theta}}(Y;Z\mid H)
+  \ge H_{p_\psi}(Z\mid H)
+  +\mathbb{E}_{p_\psi(Z\mid H)p_\theta(Y\mid H,Z)}
+   \big[\log q_\phi(Z\mid H,Y)\big].
+  \label{eq:cmi}
+\end{equation}
+Sampling $Z$ from PAM and $Y$ from the FDM gives the practical FDM reward
+\begin{equation}
+  R_{\mathrm{FDM}}(\hat Y;H,Z)=\log q_\phi(Z\mid H,\hat Y).
+  \label{eq:rfdm}
+\end{equation}
+With frozen FDM and PAM, the IDM reward is
+\begin{equation}
+  R_{\mathrm{IDM}}(Z;H,Y)=\log p_\theta(Y\mid H,Z)
+  +\lambda_{\mathrm{prior}}\log p_\psi(Z\mid H),
+  \label{eq:ridm}
+\end{equation}
+and PAM can be trained by posterior distillation or, in a three-body cycle, by
+\begin{equation}
+  R_{\mathrm{PAM}}(Z;H,Y)=\log p_\theta(Y\mid H,Z)
+  +\lambda_{\mathrm{IDM}}\log q_\phi(Z\mid H,Y).
+  \label{eq:rpam}
+\end{equation}
+The frozen models and scorers are essential; otherwise a role can improve its reward by
+changing the meaning of the plan rather than the future.
+
+\paragraph{GRPO and assumptions.}
+For a policy $\pi_\omega$ over an output sequence $o$ conditioned on prompt $c$, GRPO draws
+$G$ samples, normalizes rewards within the group,
+$\hat A_i=(R_i-\frac1G\sum_jR_j)/\mathrm{std}(R_1,\ldots,R_G)$, and maximizes the clipped
+importance-weighted objective with a KL penalty to a frozen reference. We assume:
+\textbf{A1} the FDM, IDM, and PAM share a finite-horizon plan representation;
+\textbf{A2} evaluation plans lie in the training support and the history contains variation
+that distinguishes plans; \textbf{A3} reward/scoring models are frozen during an update.
+Under A1--A3, PAM is a conditional reweighting mechanism, not a simulator and not a source of
+new observational evidence.
+
+\section{Why Evaluation Is Hard}
+\label{sec:diagnostics}
+
+The accessible diagnostics make a conservative protocol necessary. In an eight-trajectory
+Dominoes overfit diagnostic, teacher-forced global cross-entropy fell from 0.831 to 0.0069
+on training trajectories, while validation cross-entropy rose from 1.153 to 1.929 and
+generated validation motion LPIPS stayed at 0.51694--0.51611. In the paired sparse/dense
+study, models achieved valid images and low teacher-forced loss, yet agreed with the last
+input on about 98--99\% of VQ tokens and changed only 0.125--0.438 tokens between predicted
+horizons versus 137.56 in the target. Denser history and a gated latent-dynamics module did
+not produce a clear motion gain (DENSE$-$SPARSE motion LPIPS $-0.00099$, 95\% CI
+$[-0.00261,+0.00054]$).
+
+These are single-seed diagnostics on a reused development split, not universal
+impossibility claims: loss fit, format accuracy, and image validity can improve while a
+model copies or ignores the plan. Physical labels are also not ready: the
+physics-factorized schema audit preserved 8,779 runs and 70,232 transitions, but zero
+samples passed all SFT gates because raw state times were not verified against RGB frames
+and contact, external-force, and intervention labels were missing or unknown. Over 99\% of
+training mechanism labels in the earlier SFT audit are \texttt{unknown}. Reporting
+mechanism accuracy or low token loss as physical capability is prohibited.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.80\linewidth]{figures/diagnostic_gap.pdf}
+  \caption{Why loss fit and format accuracy are insufficient: VQ agreement is near ceiling
+  while the number of changed tokens between predicted horizons is far below the target.
+  Values are diagnostic only, not PAM results.}
+  \label{fig:diagnostic}
+\end{figure}
+
+\section{A Falsifiable Protocol}
+\label{sec:protocol}
+
+We state four hypotheses. \textbf{H1 (prior accuracy):} under ambiguous history, PAM
+assigns higher likelihood to held-out true plans than to copy/no-op and shuffled plans.
+\textbf{H2 (variance reduction):} PAM regularization reduces plan variance and improves IDM
+accuracy without collapsing plan diversity. \textbf{H3 (closed-loop motion):} PAM-to-FDM
+rollouts improve motion LPIPS over matched static-plan and no-PAM controls, with a
+trajectory-level 95\% interval excluding zero and no background LPIPS degradation beyond a
+pre-registered margin. \textbf{H4 (persistence and physical validity):} any gain persists
+across at least three seeds, is not explained by copying, token validity, or reward
+hacking, and improves state/contact metrics on verified labels rather than only token loss.
+
+The primary endpoint is closed-loop motion LPIPS on held-out validation/test data;
+secondary endpoints are background LPIPS, verified trajectory/contact/state metrics, plan
+NLL and ranking, source-copy rate, and action consistency. Each run yields one
+trajectory-level summary; we never pool frames or tokens across trajectories. We use paired
+trajectory differences on identical windows, 95\% cluster-bootstrap intervals over
+trajectories/runs, win rates, and Holm correction across H1--H4. Selection uses validation
+only; the test split is evaluated once after pipeline and gates are frozen.
+
+Execution is staged: (1) audit data, split isolation, frame indexing, action provenance,
+token boundaries, and physical/RGB alignment; (2) supervised warm-start of FDM, IDM, and PAM
+on the frozen training split; (3) audit frozen rewards for monotonicity, separation, group
+variance, and failure cases; (4) run matched-budget three-body GRPO ablations with frozen
+scorers; (5) evaluate closed-loop rollouts on validation and the locked test split. A failed
+gate stops the run and preserves artifacts. The arm matrix includes FDM only, IDM only,
+two-body, three-body without PAM reward, full three-body, and copy/shuffled-plan controls.
+
+\section{Empirical Status and Limitations}
+\label{sec:status}
+
+This draft claims no positive three-body or PAM-to-FDM result. Nine locked role-SFTs
+(seeds 42--44), primary/sensitivity data audits, and 241 passing tests exist. On 3,168
+validation windows, supervised PAM ranking gives true NLL 0.0664--0.0671 versus
+0.1456--0.1576 for copy, 0.1910--0.1988 for shuffled/length-matched, and 0.5930--0.8851
+for perturbed controls; ranking accuracy is 0.943--0.946 with bootstrap 95\% intervals
+excluding zero. This is teacher-forced, not closed-loop or GRPO. Initial frozen FDM reward
+audits return \texttt{passed=false} for the base and all SFT seeds (true-minus-copy
+$+0.000244/-0.000015/+0.000168$). Frozen v1 (128 transitions) and v2 (256 fresh transitions,
+schema-valid static-JSON controls) recovery audits also fail. A fresh frozen v3 protocol
+(256 new one-per-run transitions, schema-valid static JSON controls, CE-anchored ordinal
+triplet objective) fixes development-only unbounded perturbed-plan CE drift, and all three
+seeds pass every common and nested check with 256/256 nested-order wins per seed; true-copy
+deltas are $+0.001534/+0.000919/+0.001225$ with all 95\% CI lower bounds above zero. Gate
+G2 passes under v3. The frozen G4 protocol then launched nine three-body GRPO arm-seed jobs
+(3 arms $\times$ seeds 42--44, 450 optimizer steps each); at the 2026-12-29T08:00Z snapshot
+seven jobs have completed all 450 steps and two full-arm jobs are active (422/450 and
+369/450; 3,941/4,050 total), with no reported error/OOM. No validation evaluation exists.
+IDM seeds 42--44 have 100\% valid formats and teacher NLL 0.1001/0.1004/0.1000, but a
+128-token cap versus 227.68 mean target confounds free-run metrics; no closed-loop or
+locked-test evaluation exists. A
+prior cannot create evidence; failed audits show weak scorers can select proxies. Physical
+supervision lacks verified labels or an accepted simulator. Older pilots use one seed and
+reused development data; unreadable artifacts are excluded.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+PAM reframes a predictive action model as a history-conditioned latent action prior in a
+joint variational model of observations and plans. The ELBO, posterior identity, CMI
+bound, and GRPO instantiation clarify what the prior contributes and cannot supply. Locked
+role-SFT diagnostics show plan ranking separates true plans from matched controls. Initial
+and v1/v2 reward audits failed Gate G2; a fresh frozen v3 protocol with schema-valid
+controls and a CE-anchored ordinal triplet objective passes all common and nested checks in
+all three seeds, so G2 passes under v3. G4 three-body GRPO training is nearly complete
+(seven of nine jobs finished at the dated snapshot), but no arm has been evaluated. We
+report a method-and-diagnostic paper, and physical claims remain blocked by missing verified
+labels.
+
+\bibliographystyle{iclr2027_conference}
+\bibliography{refs}
+
+\appendix
+\section{Staged Execution and Gates}
+\label{app:gates}
+
+Figure~\ref{fig:gate} summarizes the execution order. A failed gate stops downstream stages
+and preserves status, metrics, configuration hashes, and provenance.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.95\linewidth]{figures/gate_pipeline.pdf}
+  \caption{Staged execution and gates. Each stage must pass its audit before the next is
+  authorized.}
+  \label{fig:gate}
+\end{figure}
+
+\section{Prompt, Label, and Reward Contract}
+\label{app:contract}
+
+FDM output labels are future observation VQ tokens with one \texttt{<eoi>} marker per future
+frame; prompt tokens and padding are masked. IDM and PAM output labels are future action-plan
+tokens with an end-of-sequence terminator. FDM input includes observations
+$O_s,\ldots,O_{s+C}$, past actions $A_s,\ldots,A_{s+C-1}$, and the future plan; the first
+target token belongs to $O_{s+C+1}$. IDM input includes all observations and predicts the
+future plan; PAM excludes future observations and future actions by construction. Training
+loaders reject \texttt{id\_test}/\texttt{ood\_test} paths and non-contiguous windows, and all
+roles share \texttt{transition\_id}, \texttt{run\_id}, and \texttt{split}. Reward and
+KL-reference checkpoints are resolved explicitly and separately; legacy self-reward is
+disabled unless a caller explicitly opts in for a diagnostic.
+
+\section{Additional Derivations}
+\label{app:derivations}
+
+For fixed $p_\theta$ and $p_\psi$, write
+$p(Z\mid H,Y)\propto p_\psi(Z\mid H)p_\theta(Y\mid H,Z)$. Then for any distribution $q$,
+\begin{equation}
+\begin{aligned}
+  \mathrm{KL}\big(q(Z\mid H,Y)\|p(Z\mid H,Y)\big)
+  ={}&\mathbb{E}_q\big[\log q(Z\mid H,Y)-\log p_\psi(Z\mid H)\\
+  &-\log p_\theta(Y\mid H,Z)+\log p(Y\mid H)\big],
+\end{aligned}
+\end{equation}
+so minimizing the KL over $q$ is equivalent to maximizing the ELBO and the optimal
+$q^\star$ is the normalized product in Eq.~\ref{eq:posterior}. Starting from Eq.~\ref{eq:cmi},
+write $p_{\psi,\theta}(Z\mid H,Y)=p_\psi(Z\mid H)p_\theta(Y\mid H,Z)/p_{\psi,\theta}(Y\mid H)$.
+For any $q_\phi$,
+\begin{equation}
+\begin{aligned}
+  I_{p_{\psi,\theta}}(Y;Z\mid H)
+  &=H_{p_\psi}(Z\mid H)-\mathbb{E}_{p_{\psi,\theta}}\big[\log p_\psi(Z\mid H)\big]\\
+  &\quad+\mathbb{E}_{p_{\psi,\theta}}\big[\log p_{\psi,\theta}(Z\mid H,Y)\big]\\
+  &\ge H_{p_\psi}(Z\mid H)+\mathbb{E}_{p_{\psi,\theta}}\big[\log q_\phi(Z\mid H,Y)\big],
+\end{aligned}
+\end{equation}
+because the KL between $p_{\psi,\theta}(Z\mid H,Y)$ and $q_\phi(Z\mid H,Y)$ is non-negative.
+Sampling $Z$ from PAM and $Y$ from the FDM gives the Monte Carlo form used in
+Eq.~\ref{eq:rfdm}.
+
+\section{Reproducibility Commands}
+\label{app:repro}
+
+The manuscript is built with Tectonic 0.17.0 from this directory:
+\begin{verbatim}
+tectonic -X compile main.tex --outdir build
+\end{verbatim}
+The staged experiment entry point is:
+\begin{verbatim}
+python scripts/run_experiment.py \
+  --config configs/experiments/paper_pam.json --preflight
+python scripts/run_experiment.py \
+  --config configs/experiments/paper_pam.json
+\end{verbatim}
+The template configuration is intentionally blocked by held-out test splits until
+\texttt{--allow-test} is supplied. Full external model and data paths must be provided
+through the environment variables documented in \texttt{docs/EXPERIMENT\_PIPELINE.md}.
+
+\end{document}

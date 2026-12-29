@@ -1,0 +1,187 @@
+{
+  "kind": "g2_recovery_gate_summary",
+  "created_at": "2026-12-28T01:38:47Z",
+  "protocol_version": "g2_recovery_v2",
+  "protocol_manifest_sha256": "a807390092137e2a9c55bf03315e487842c8456cef7c5bfcc44cf30c4ce4b357",
+  "criterion_mode": "proportional",
+  "nested_win_rate_threshold": 0.5,
+  "nested_chain_win_rate_threshold": 0.5,
+  "min_passing_seeds": 2,
+  "seeds": [
+    {
+      "training_seed": 42,
+      "audit_path": "outputs/paper_pam/recovery_g2_v2/audits/sft_fdm_contrastive_s42/reward_audit.json",
+      "protocol_version": "g2_recovery_v2",
+      "criterion_mode": "proportional",
+      "summary_passed": false,
+      "common_passed": true,
+      "nested_passed": false,
+      "common_checks": {
+        "all_scores_finite": true,
+        "all_plan_actions_schema_valid": true,
+        "true_gt_copy_mean": true,
+        "true_gt_copy_ci_low_gt_zero": true,
+        "true_gt_noop_mean": true,
+        "true_gt_noop_ci_low_gt_zero": true,
+        "true_gt_shuffled_mean": true,
+        "true_gt_shuffled_ci_low_gt_zero": true,
+        "true_gt_length_matched_mean": true,
+        "true_gt_length_matched_ci_low_gt_zero": true,
+        "score_variance_nonzero": true,
+        "perturbations_available": true,
+        "perturbation_plans_distinct": true,
+        "monotonic_true_gt_perturb_1": true,
+        "monotonic_true_gt_perturb_2": true
+      },
+      "nested_checks": {
+        "nested_mean_perturb_1_gt_perturb_2": true,
+        "nested_p1_gt_p2_win_rate_ge_threshold": true,
+        "nested_chain_win_rate_ge_threshold": false
+      },
+      "nested_ordering": {
+        "num_paired": 256,
+        "perturb_1_gt_perturb_2_wins": 131,
+        "perturb_1_gt_perturb_2_win_rate": 0.51171875,
+        "chain_true_gt_perturb_1_gt_perturb_2_wins": 121,
+        "chain_true_gt_perturb_1_gt_perturb_2_win_rate": 0.47265625,
+        "mean_perturb_1_minus_perturb_2": 0.0030364990234375,
+        "paired_perturb_1_minus_perturb_2": {
+          "n": 256,
+          "num_clusters": 256,
+          "mean": 0.0030364990234375,
+          "ci_low": 0.0020294189453125,
+          "ci_high": 0.0040435791015625,
+          "bootstrap_samples": 2000,
+          "bootstrap_seed": 20261227,
+          "candidate_mean": -0.6846809387207031,
+          "baseline_mean": -0.6877174377441406,
+          "win_rate": 0.51171875,
+          "tie_rate": 0.203125
+        }
+      },
+      "reasons": [
+        "true > perturb_1 > perturb_2 chain win rate below threshold (0.50)"
+      ]
+    },
+    {
+      "training_seed": 43,
+      "audit_path": "outputs/paper_pam/recovery_g2_v2/audits/sft_fdm_contrastive_s43/reward_audit.json",
+      "protocol_version": "g2_recovery_v2",
+      "criterion_mode": "proportional",
+      "summary_passed": false,
+      "common_passed": true,
+      "nested_passed": false,
+      "common_checks": {
+        "all_scores_finite": true,
+        "all_plan_actions_schema_valid": true,
+        "true_gt_copy_mean": true,
+        "true_gt_copy_ci_low_gt_zero": true,
+        "true_gt_noop_mean": true,
+        "true_gt_noop_ci_low_gt_zero": true,
+        "true_gt_shuffled_mean": true,
+        "true_gt_shuffled_ci_low_gt_zero": true,
+        "true_gt_length_matched_mean": true,
+        "true_gt_length_matched_ci_low_gt_zero": true,
+        "score_variance_nonzero": true,
+        "perturbations_available": true,
+        "perturbation_plans_distinct": true,
+        "monotonic_true_gt_perturb_1": true,
+        "monotonic_true_gt_perturb_2": true
+      },
+      "nested_checks": {
+        "nested_mean_perturb_1_gt_perturb_2": false,
+        "nested_p1_gt_p2_win_rate_ge_threshold": false,
+        "nested_chain_win_rate_ge_threshold": false
+      },
+      "nested_ordering": {
+        "num_paired": 256,
+        "perturb_1_gt_perturb_2_wins": 73,
+        "perturb_1_gt_perturb_2_win_rate": 0.28515625,
+        "chain_true_gt_perturb_1_gt_perturb_2_wins": 56,
+        "chain_true_gt_perturb_1_gt_perturb_2_win_rate": 0.21875,
+        "mean_perturb_1_minus_perturb_2": -0.000522613525390625,
+        "paired_perturb_1_minus_perturb_2": {
+          "n": 256,
+          "num_clusters": 256,
+          "mean": -0.000522613525390625,
+          "ci_low": -0.0016366004943847655,
+          "ci_high": 0.00061798095703125,
+          "bootstrap_samples": 2000,
+          "bootstrap_seed": 20261227,
+          "candidate_mean": -0.6853675842285156,
+          "baseline_mean": -0.684844970703125,
+          "win_rate": 0.28515625,
+          "tie_rate": 0.25
+        }
+      },
+      "reasons": [
+        "mean perturb_1 - perturb_2 delta is not positive",
+        "perturb_1 > perturb_2 transition win rate below threshold (0.50)",
+        "true > perturb_1 > perturb_2 chain win rate below threshold (0.50)"
+      ]
+    },
+    {
+      "training_seed": 44,
+      "audit_path": "outputs/paper_pam/recovery_g2_v2/audits/sft_fdm_contrastive_s44/reward_audit.json",
+      "protocol_version": "g2_recovery_v2",
+      "criterion_mode": "proportional",
+      "summary_passed": true,
+      "common_passed": true,
+      "nested_passed": true,
+      "common_checks": {
+        "all_scores_finite": true,
+        "all_plan_actions_schema_valid": true,
+        "true_gt_copy_mean": true,
+        "true_gt_copy_ci_low_gt_zero": true,
+        "true_gt_noop_mean": true,
+        "true_gt_noop_ci_low_gt_zero": true,
+        "true_gt_shuffled_mean": true,
+        "true_gt_shuffled_ci_low_gt_zero": true,
+        "true_gt_length_matched_mean": true,
+        "true_gt_length_matched_ci_low_gt_zero": true,
+        "score_variance_nonzero": true,
+        "perturbations_available": true,
+        "perturbation_plans_distinct": true,
+        "monotonic_true_gt_perturb_1": true,
+        "monotonic_true_gt_perturb_2": true
+      },
+      "nested_checks": {
+        "nested_mean_perturb_1_gt_perturb_2": true,
+        "nested_p1_gt_p2_win_rate_ge_threshold": true,
+        "nested_chain_win_rate_ge_threshold": true
+      },
+      "nested_ordering": {
+        "num_paired": 256,
+        "perturb_1_gt_perturb_2_wins": 149,
+        "perturb_1_gt_perturb_2_win_rate": 0.58203125,
+        "chain_true_gt_perturb_1_gt_perturb_2_wins": 144,
+        "chain_true_gt_perturb_1_gt_perturb_2_win_rate": 0.5625,
+        "mean_perturb_1_minus_perturb_2": 0.0047760009765625,
+        "paired_perturb_1_minus_perturb_2": {
+          "n": 256,
+          "num_clusters": 256,
+          "mean": 0.0047760009765625,
+          "ci_low": 0.0037039756774902345,
+          "ci_high": 0.005901336669921875,
+          "bootstrap_samples": 2000,
+          "bootstrap_seed": 20261227,
+          "candidate_mean": -0.6839675903320312,
+          "baseline_mean": -0.6887435913085938,
+          "win_rate": 0.58203125,
+          "tie_rate": 0.19140625
+        }
+      },
+      "reasons": []
+    }
+  ],
+  "common_checks_all_seeds_passed": true,
+  "passing_seed_count": 1,
+  "passing_seeds": [
+    44
+  ],
+  "failed_common_seeds": [],
+  "reasons": [
+    "only 1 seed(s) passed nested checks; need 2"
+  ],
+  "passed": false
+}

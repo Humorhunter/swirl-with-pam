@@ -1,0 +1,175 @@
+{
+  "protocol_version": "g4_three_body_v3",
+  "frozen_at_utc": "2026-12-28T08:20:00Z",
+  "status": "frozen_before_full_training",
+  "matrix_version": 1,
+  "prior_gate": {
+    "name": "G2_recovery_v3",
+    "protocol": "docs/PAPER/G2_RECOVERY_V3_PROTOCOL.json",
+    "protocol_sha256": "3f24c4e4a688d251918cb15f6fd065cd8d31ceaccbb25922b966e2c8232f2372",
+    "gate_summary_local": "docs/PAPER/g2_recovery_v3_audit/gate_summary.json",
+    "gate_summary_remote": "outputs/paper_pam/recovery_g2_v3/gate_summary.json",
+    "result": "passed_seeds_42_43_44",
+    "note": "G2 v1 and v2 remain failed and unchanged; v3 anchored FDM checkpoints are the only FDM initialization for G4."
+  },
+  "scope": {
+    "claim_targets": [
+      "H1: full arm PAM update vs frozen PAM role SFT",
+      "H2: full arm IDM vs no_pam_reward arm IDM",
+      "H3: closed-loop FDM with PAM vs copy-plan control, no-PAM arm, and two-body support",
+      "H4: physical-state/contact component explicitly BLOCKED pending verified physical labels"
+    ],
+    "validation_only_until_final_freeze": true,
+    "test_splits_locked": ["id_test", "ood_test"],
+    "no_validation_checkpoint_selection": true,
+    "final_checkpoint_rule": "Use the final iteration role checkpoints; no early stopping or best-of-validation selection."
+  },
+  "arms": {
+    "two_body": {
+      "iterations": 3,
+      "steps_per_phase": 75,
+      "optimizer_steps": 450,
+      "phases": ["fdm", "idm"],
+      "rewards": {
+        "fdm": [["idp", 1.0]],
+        "idm": [["fdp", 1.0]]
+      }
+    },
+    "no_pam_reward": {
+      "iterations": 3,
+      "steps_per_phase": 50,
+      "optimizer_steps": 450,
+      "phases": ["fdm", "idm", "pam"],
+      "rewards": {
+        "fdm": [["idp", 1.0]],
+        "idm": [["fdp", 1.0]],
+        "pam": [["fdm_action", 1.0], ["idp", 0.25]]
+      }
+    },
+    "full": {
+      "iterations": 3,
+      "steps_per_phase": 50,
+      "optimizer_steps": 450,
+      "phases": ["fdm", "idm", "pam"],
+      "rewards": {
+        "fdm": [["idp", 1.0], ["pam", 1.0]],
+        "idm": [["fdp", 1.0], ["pam", 1.0]],
+        "pam": [["fdm_action", 1.0], ["idp", 0.25]]
+      }
+    }
+  },
+  "seeds": [42, 43, 44],
+  "shared_training": {
+    "base_model": "/data/swirl-with-pam/assets/models/Liquid_V1_7B",
+    "per_device_batch_size": 1,
+    "num_generations": 4,
+    "chunk_size": 1,
+    "learning_rate": 1e-6,
+    "beta": 0.04,
+    "gen_len": 2,
+    "max_completion_length": 128,
+    "gradient_checkpointing": true,
+    "temperature": 0.75,
+    "top_p": 0.96,
+    "top_k": 4096,
+    "loss_type": "dapo",
+    "optimizer": "AdamW semantics via DeepSpeed ZeRO-2 CPU optimizer offload (DeepSpeedCPUAdam); bf16 parameters",
+    "deepspeed_config": "src/grpo/ds_config_zero2_cpu_offload.json",
+    "deepspeed_zero_stage": 2,
+    "offload_optimizer_device": "cpu",
+    "pin_memory": false,
+    "cpuadam_cores_perc": 0.125,
+    "save_strategy": "no when resume_from_checkpoint=false; final model-only save per phase",
+    "retention": "final model-only per role/iteration; previous same-role iteration checkpoint deleted after a newer final is saved; trainer checkpoint-* optimizer states removed",
+    "resume_from_checkpoint": false,
+    "execution": {
+      "per_job_gpus": 1,
+      "launch_mode": "single process with RANK=0 LOCAL_RANK=0 WORLD_SIZE=1, unique MASTER_PORT per concurrent job, CUDA_VISIBLE_DEVICES assigned per GPU",
+      "environment": [
+        "source /data/swirl-with-pam/env.sh",
+        "PATH includes /data/swirl-with-pam/envs/swirl/bin",
+        "TORCH_EXTENSIONS_DIR=/data/swirl-with-pam/tmp/torch_extensions",
+        "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True",
+        "SWIRL_TRACK_MODE=online for full runs"
+      ],
+      "arms_root": "outputs/paper_pam/g4_v3",
+      "queue": "9 arm-seed training jobs across 8 GPUs; 8 concurrent, 9th queued until a GPU frees"
+    }
+  },
+  "role_initialization": {
+    "rule": "FDM starts from the G2-v3 anchored FDM checkpoint per seed; IDM and PAM retain original C=3,N=2 role-SFT checkpoints per seed.",
+    "checkpoints": {
+      "fdm_s42": {"path": "outputs/paper_pam/recovery_g2_v3/ordinal_anchored_roles/sft_fdm_s42/final", "fingerprint": "37dadef461a0044c1ea7b5cacbed66783132d79cbc21897376797814b40f648b"},
+      "fdm_s43": {"path": "outputs/paper_pam/recovery_g2_v3/ordinal_anchored_roles/sft_fdm_s43/final", "fingerprint": "6d6a2c1de6c94c8bc3692aaca4b1e4459a7cc73e3d3e667cdfb805566d3edb32"},
+      "fdm_s44": {"path": "outputs/paper_pam/recovery_g2_v3/ordinal_anchored_roles/sft_fdm_s44/final", "fingerprint": "833ecdc2632cc7e8de19f429714f9921583acfe566847609f701be1f91054db1"},
+      "idm_s42": {"path": "outputs/paper_pam/roles/c3n2/sft_idm_s42/final", "fingerprint": "943121a7679c5995c55ae23d65a4a45dc652136155d01a6be990ef7ca6500d20"},
+      "idm_s43": {"path": "outputs/paper_pam/roles/c3n2/sft_idm_s43/final", "fingerprint": "563da7e571010fd9c0614d96ce90f688eec616e2e288b9d8a233ebb6d0a3c644"},
+      "idm_s44": {"path": "outputs/paper_pam/roles/c3n2/sft_idm_s44/final", "fingerprint": "818e9fa6b777f3f7b6b5cb29a2fa5128dbe0f4d4cec1035fefd699c88a04b64b"},
+      "pam_s42": {"path": "outputs/paper_pam/roles/c3n2/sft_pam_s42/final", "fingerprint": "6486b4d479a5caedd85ee3434720c2e590a2d103c8ec15e1ad8164a800079c16"},
+      "pam_s43": {"path": "outputs/paper_pam/roles/c3n2/sft_pam_s43/final", "fingerprint": "47af8221ee6bbd93af0360f31aba7f53d891e3249713ed6eee4213dfd730b729"},
+      "pam_s44": {"path": "outputs/paper_pam/roles/c3n2/sft_pam_s44/final", "fingerprint": "97fed282e3bab67b0207bd39bc4c723bc4bda8e2a2b0307b003b73ff8c67f8be"}
+    }
+  },
+  "evaluation": {
+    "split": "val",
+    "generation_seeds": [42, 43, 44, 45],
+    "max_new_tokens": 256,
+    "bootstrap_samples": 2000,
+    "bootstrap_seed": 42,
+    "alpha": 0.05,
+    "gate_config": "configs/experiments/paper_pam_g4_v3_gate_val.json",
+    "gate_output_root": "outputs/paper_pam/g4_v3/gates/validation",
+    "per_seed_eval_counts": {"two_body": 1, "no_pam_reward": 2, "full": 10},
+    "full_plan_modes": ["copy", "pam", "noop", "no_plan", "shuffled", "length_matched", "perturb_1", "perturb_2"],
+    "h4_status": "blocked_missing_verified_physical_labels",
+    "test_rule": "id_test and ood_test remain locked until a final freeze manifest is written after all validation runs; then evaluate once with --allow-test."
+  },
+  "smoke_evidence": {
+    "purpose": "bounded engineering smoke before full launch; not used in validation or paper metrics",
+    "remote_output": "outputs/paper_pam/g4_v3/smoke/full_s42",
+    "local_mirror": "docs/PAPER/g4_v3_smoke",
+    "log_sha256": "b6227d92bcf66dd50fd38e568f524a6380c7779dcdda5c149797ba8434563cac",
+    "phases": {
+      "fdm": {"optimizer_steps": 1, "peak_gpu_memory_gb": 58.27368879318237, "generated_tokens": 8200, "generated_sequences": 4, "checkpoint_fingerprint": "fb99e3278e3c6bdacb52eec089810c5ce60546a4d3b02d4acfd2abd963748393", "phase_audit_sha256": "fb6ec9730ed08d5cf51fe9d82be5c6ddcdfce3301394340d5a23076f3fa65414"},
+      "idm": {"optimizer_steps": 1, "peak_gpu_memory_gb": 55.97270917892456, "generated_tokens": 512, "generated_sequences": 4, "checkpoint_fingerprint": "505bf6bf4182af777f8998323d6eb4295a17c021a1a0f7e5a05bef247dcffc8d", "phase_audit_sha256": "7dfd6dbbebf555c740b4eda3f76f02460e4fb3e582a5bf9d2502f2041aaf7141"},
+      "pam": {"optimizer_steps": 1, "peak_gpu_memory_gb": 56.09104871749878, "generated_tokens": 512, "generated_sequences": 4, "checkpoint_fingerprint": "2575eba96b660fb49cefc91fd32645c1aeda3cc2703855431ec96fc790841164", "phase_audit_sha256": "20b97dd76d52a69e99ba9f185de6ae0d176c3dd7316a315044e56b51c3dee50c"}
+    },
+    "smoke_fixes": [
+      "TRL 0.25.1 GRPOConfig generation_batch_size validation fixed with generation_batch_size=num_generations and custom _prepare_inputs override",
+      "Transformers 4.57.1 single-process synced_gpus all-reduce fixed with torch.distributed.is_initialized()",
+      "TRL duplicate reference model removed by temporary beta=0 during base GRPOTrainer init while restoring self.beta for custom KL loss",
+      "DeepSpeed ZeRO-2 CPU optimizer offload enabled for 80 GiB single-GPU feasibility",
+      "DeepSpeedEngine.destroy() + reference clearing before phase cleanup prevents GPU/CPU retention across phases",
+      "save_strategy=no for resume=false avoids writing huge optimizer checkpoints; previous-iteration role finals removed after newer final saves",
+      "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True applied to avoid allocator fragmentation"
+    ],
+    "tests": "Full local pytest suite after final code edits: 241 passed, 3 warnings."
+  },
+  "code_and_config_hashes": {
+    "src/grpo/three_body_train.py": "a055aeb6a1243c9f9adb13a45bacc390c9b5ce8e7747ed7d53d19092f8970c72",
+    "src/grpo/grpo_trainer.py": "89b03117484dbd0652d73e7db40a96bff7e5bd51b9cec1e8ec41a64f3d23aeec",
+    "src/grpo_idp/grpo_trainer.py": "0b4b18793b254469f9c0547e2ac537a10e3c51c2919003d79fc7bdf340cf9538",
+    "src/grpo/ds_config_zero2_cpu_offload.json": "9f5df06738969794d48ab7768e87a7a0c213a2f6df3359249dca53d4066cebef",
+    "src/grpo/ref_model.py": "f7eb97d781acaf9fea9a256043f3f14b258d42a24bcac4624595ca6b296d6f6e",
+    "src/grpo/reward_module.py": "5a0d8452e3929df4b4aa808eb0fd52ae965b82ac741da6420492cd446e0e50bb",
+    "src/grpo/fdm_reward.py": "f506020f6d762849e95f3e94dd1ffbf6c1875d1d43b85f2e8c2a1e25cd05b253",
+    "src/grpo/pam_module.py": "8c622e5fd0178a64ffb37a0117c6938c456145950a819aa51dc2307293152522",
+    "src/grpo_idp/reward_module.py": "69863ddc91ee79309fa3b58a217cc88992c54d6cb876b855a73d53f7544abe7f",
+    "src/data/split_guard.py": "97ae2f3cf2f1d928ebd048da382b094225cbaf57c73b73ddcdbfc0b9b814b761",
+    "scripts/run_experiment.py": "2ae6bda85cfe32c195ad365a2a5804d0fd8fdfb38581d70ebe1576476b47e3f9",
+    "scripts/evaluate_trajectory.py": "ca6fdd2b4e7ecf92c3ce0ebe9919f21d0ba786b4f649fb3462b95ec44f87f09b",
+    "scripts/compare_arms.py": "e65d01f114fc4a6e41f8de775e1a69e1ba7d86ee66dc5df74559e47b6375aaf5",
+    "scripts/materialize_g4_v3_configs.py": "52690d202ff9cf949eec2512ed8932d6510df9083626feaea71fcdd2d80eb2d6",
+    "configs/experiments/paper_pam_matrix.json": "42872ee7887e469e5d4f3d0ee8e26b7dd51fc0ab69a06cb79d8c680db1ddfc34",
+    "configs/experiments/paper_pam_g4_v3_full.json": "40f04a537c32190dabbe17a8ff79c01e28c2d8a2ec5a7f189dfd0e5ff19db23d",
+    "configs/experiments/paper_pam_g4_v3_gate_val.json": "fdc60b5c32ae06987c66f27eb1f2c3ca1a03da33494cc5e42276caea08d225aa",
+    "configs/experiments/paper_pam_g4_v3_no_pam_reward.json": "5eb7954c7435db46f099c5262c672a70cb1049e9ce547d9b8b128b20f154d5e6",
+    "configs/experiments/paper_pam_g4_v3_two_body.json": "7a0fd8e5d48a178af0e2c819a0503ec77888a3a30f4acc9a0d403d86dff3191d"
+  },
+  "freeze_rules": {
+    "no_changes_after_freeze": "No changes to hyperparameters, reward definitions, seeds, role initializations, evaluation seed sets, max_new_tokens, or metrics after validation scoring begins.",
+    "infrastructure_retries": "Failed jobs may be retried with identical config/seed/initialization; log failure and retry under outputs/paper_pam/g4_v3/.",
+    "test_unlock": "Only after all training and validation evaluations complete and the final freeze manifest is written.",
+    "claim_boundary": "H4 physical-state/contact claims remain blocked; report negative/inconclusive results with CIs."
+  }
+}

@@ -1,95 +1,187 @@
 # Execution plan and evidence gates
 
-This plan separates what can be written now from what requires new experiments. The method-and-protocol paper can be completed from existing artifacts and code-level
-verification. Any positive-method claim requires the pending gates below.
+Last updated: 2026-12-29. This supersedes the 2026-12-26 snapshot.
+
+Current position: the formulation, engineering framework, canonical data stages, nine locked
+role-SFT checkpoints, supervised role diagnostics, and the frozen v3 G2 recovery audit are
+available. Initial and v1/v2 FDM reward audits failed Gate G2, but the fresh frozen v3
+schema-valid, CE-anchored ordinal triplet protocol passes all common and nested checks in
+all three seeds. PAM plan ranking is complete as a supervised diagnostic (E15), while IDM
+role evaluation remains cap-128 truncated. Under the frozen G4 revision-2 protocol, nine
+three-body GRPO arm-seed jobs were launched on 2026-12-28: at the 2026-12-29T08:00Z snapshot
+seven have completed all 450 optimizer steps with return code 0 and two full-arm jobs remain
+active (3,941/4,050 steps logged, no reported error/OOM); no validation evaluation has run,
+and no closed-loop, locked-test, or physical claim is supported (E24/E25).
 
 ## 0. Freeze rules
 
 - Every numeric claim must trace to `docs/PAPER/EVIDENCE_LEDGER.md`.
-- Do not touch `id_test`/`ood_test` for model selection.
-- Do not run unbounded GPU jobs. Prefer small, time-boxed diagnostics on available GPUs; if
-  memory/load is unsuitable, record the blocker and continue paper work.
-- Do not modify the shared repository `/DATA/DATANAS1/wangh/swirl-with-pam`.
-- Use `/dev/shm` or repository-local temporary directories; `/tmp` and `/` may be full.
+- Primary protocol remains `(C,N)=(3,2)`, seeds 42--44. Do not silently change data, seeds,
+  tokenizer, decoder offset, metrics, or truncation limits after inspecting validation.
+- Development and selection use `train`/`val` only. Keep `id_test`/`ood_test` untouched until
+  the final freeze manifest and explicit `--allow-test`; locked test is evaluated once.
+- G2 passes under the frozen v3 protocol (E23); v1/v2 remain failed. G4 revision-2 is the
+  separately frozen, pre-registered protocol for the current three-body GRPO run (E24); do not
+  adjust it mid-run or describe role-SFT/reward-gate/interim training telemetry as a positive
+  PAM/three-body result.
+- H4 physical-state claims remain blocked until independent physical labels and RGB/timing
+  alignment pass; token validity, plan NLL, and teacher-forced accuracy are not physical truth.
+- Do not modify `/DATA/DATANAS1/wangh`; write only under the repository-local outputs/remote
+  work directories, never shared raw data or other users' artifacts. Do not kill unrelated
+  processes.
+- Current compute is not the main blocker: 8x80 GiB GPUs and ample repo-local storage are
+  available. Bound concurrency (currently two evaluation jobs), record peak memory/disk, and
+  do not start a new arm while a pre-registered gate is failed.
 - Do not read unreadable October/November directories or infer their results.
-- No trained-PAM or three-body-gain wording until gates pass.
 
-## 1. Claim-to-evidence gates
+## 1. Gate status (not a promise of passage)
 
-### G0. Reproducibility integrity (must pass before submission)
+### G0. Reproducibility and engineering integrity — PASS
 
-- `pytest tests/ -q` passes (currently 207 passed; see E9/E10 in `EVIDENCE_LEDGER.md`).
-- `python -m py_compile` on modified source/scripts passes.
-- `bash -n scripts/train_trajectory.sh` and CLI `--help` checks pass.
-- Data builder rejects non-contiguous windows and split conflicts; train/val/test isolation tests
-  pass.
-- Real-data smoke remains reproducible with `build_trajectory_data.py --limit 2` and
-  `evaluate_trajectory.py --task fdm --mode teacher_forced`.
+- Local suite: 241 passed, 3 environment warnings (E24; earlier counts in E18/E21/E23); includes merge-shard identity/order
+  and missing-parent tests. Keep `py_compile`, shell syntax, CLI help, and targeted tests
+  green after any code change.
+- Primary `c3n2` tokenized data stage and all sensitivity data grids (`c1n2`, `c2n2`, `c3n3`)
+  pass schema/split/VQ audits (E12, E16); all have 12/12 task-split datasets and zero invalid
+  samples or split overlaps.
+- Canonical prompts, future-frame labels, `<eoi>` accounting, split guards, reward/reference
+  separation, role-init checks, and locked test config exist and are tested. No test-split
+  model-selection run has occurred.
+- G0 establishes readiness only; it is not evidence for H1--H4.
 
-### G1. Loss-vs-rollout dissociation (already evidenced; keep as diagnostic claim)
+### G1. Loss-versus-rollout dissociation — POSITIVE WORDING FAILS (diagnostic retained)
 
-- Report teacher-forced CE and free-running motion metrics side by side.
-- Include RAW_COPY and VQ_COPY baselines.
-- Report trajectory-level paired bootstrap and single-seed status.
-- Gate for positive wording: free-running motion metric must beat VQ_COPY with CI excluding 0.
-  Current evidence fails this gate (`NO_CLEAR_MOTION_GAIN`).
+- Teacher-forced CE and free-running motion metrics must be reported side by side with
+  RAW/VQ copy controls and trajectory-level paired intervals (E1--E4).
+- The motion-gain gate fails (`NO_CLEAR_MOTION_GAIN`); the diagnostic claim that fit can hide
+  copy collapse remains scoped to those Dominoes pilots.
 
-### G2. PAM reward validity (not yet run)
+### G2. Action-conditioned FDM reward validity — PASS under v3 (E23); initial/v1/v2 FAIL (E11, E14, E21, E22)
 
-- On held-out transitions, action-conditioned FDM reward assigns higher score to true action
-  plan than to copy/no-op and shuffled plans.
-- Reward monotonicity holds for at least 2 action perturbations; score variance is nonzero.
-- Reward is computed by a frozen checkpoint distinct from the policy; KL reference is separate
-  from reward model (`allow_self_reward` must remain explicit).
-- Gate: pass on a pre-registered train/val subset before any PAM GRPO step is interpreted.
+- Required: on held-out validation transitions, frozen FDM reward scores true plans above
+  copy/no-op, shuffled, and length-matched controls; score should satisfy the declared
+  perturbation ordering (true > perturb_1 > perturb_2); variance is nonzero; reward model,
+  policy, and KL reference are distinct checkpoints; all checks are trajectory-paired.
+- Observed after supervised FDM training: all three seeds return `passed=false`. Seed 42/43/44
+  true-minus-copy deltas are `+0.000244/-0.000015/+0.000168`; true-minus-shuffled,
+  true-minus-length-matched, and perturbation ordering fail pre-registered checks. The result
+  is not repaired by SFT. No PAM reward GRPO/three-body run is authorized.
+- **Historical frozen recovery protocol v1 (2026-12-27; executed as declared; FAILED in E21):**
+  1. `docs/PAPER/G2_RECOVERY_PROTOCOL.json` (local sha256
+     `ba8a0d3c29875a172efaa7cf6139e720827c6fddbdec3d58bb2accf0beaa3a41`) was frozen at
+     `2026-12-27T04:16:20Z` before any recovery model scoring/training. It excludes all old
+     E11/E14 transitions/runs and selects 128 disjoint validation transitions (120 runs;
+     seed `20261227`, selected-ID hash
+     `50d3c3a35817ecef8b5d6a91d79878463442d31b1c3d31a72d00659db9c642a6`).
+  2. Legacy perturbation naming was a real protocol defect: old `perturb_1` and
+     `perturb_2` each corrupted only one of two actions (last vs first). The frozen primary
+     gate uses nested perturbations: `perturb_1` = last future action -> `no change`,
+     `perturb_2` = last two -> `no change`. Legacy is reported only as a separately labelled
+     secondary summary on the same subset and is not used for tuning or override.
+  3. The single declared intervention is action-contrastive auxiliary FDM training
+     initialized from existing `sft_fdm_s{42,43,44}/final`: 792 optimizer steps, world 8,
+     per-rank micro-batch 1, grad accum 2, lr `2e-5`, weight decay `0.01`, warmup `0.03`,
+     max grad norm `1.0`, max length `8192`, contrastive weight `1.0`, margin `0.03`, fixed
+     budget/no early stopping. All three seeds must independently pass the original G2
+     criteria with paired cluster-bootstrap 95% CIs excluding zero and nested perturbation
+     ordering on the frozen subset.
+  4. Full train-only paired dataset: 50,688 rows (25,344 pairs), max length 6,786, 0 bad
+     pairs. Eight-rank smoke initially caught non-contiguous pair sharding and an
+     accumulation-boundary ordering bug; both were fixed, then 2-step smoke exited 0.
+  5. Full training completed for seeds 42--44 (last finished 06:05:31 UTC); primary nested
+     audit on the frozen 128-transition subset: seed 42 **PASS**, seed 43 **PASS**, seed 44
+     **FAIL** only on strict nested `perturb_1 > perturb_2` (`-0.765091` vs `-0.764870`,
+     difference `-0.000221`). All other seed-44 checks and all checks for seeds 42/43 pass,
+     with paired 95% CIs excluding zero; see E21 table. Because the pre-registered rule
+     requires all three seeds to pass independently, v1 **failed**; v2 also failed on fresh
+     runs with schema-valid controls (E22). A fresh frozen v3 protocol (E23) using a
+     CE-anchored ordinal triplet objective then passed all common and nested checks in all
+     three seeds (256/256 nested-order wins per seed), so **Gate G2 passes under v3**.
+     v1/v2 remain failed; after this pass, the frozen G4 protocol launched the current
+     three-body GRPO arms (E24).
 
-### G3. Closed-loop PAM -> FDM (not yet run)
+### G3. Closed-loop PAM -> FDM — NOT RUN
 
-- Evaluate on fixed official val and held-out final test with PAM plan -> FDM frames.
-- Report action exact match/accuracy, image token accuracy/MSE, optional VQ-decoded PSNR/SSIM,
-  and copy-baseline deltas.
-- Gate: improvement over FDM-with-true-plan / static-plan baselines with trajectory-level CI.
-  A format-only or empty-plan result does not pass.
+- Current PAM evidence is teacher-forced ranking only (E15); no PAM-generated plan has been
+  rolled through an FDM into pixels. The cancelled role-evaluation queue's FDM stage used
+  `plan_mode=copy` and was a baseline, not PAM-to-FDM closed-loop evaluation.
+- A **diagnostic** closed-loop check using frozen SFT PAM/FDM checkpoints is still permitted
+  only with a frozen prompt/generation plan, true/copy/no-plan controls, fixed generation
+  seeds, and validation-only evaluation. It must report action accuracy, generated-frame
+  fidelity, copy/background controls, and a pre-registered motion
+  endpoint; it cannot be promoted to H3 until G2 and G4 are satisfied.
+- The final locked test rollout is run once only after protocol/freeze manifest.
 
-### G4. Three-body vs ablations (not yet run; main-track method requirement)
+### G4. Three-body versus matched ablations — NEAR-COMPLETE UNDER FROZEN REV2; NO EVALUATION YET
 
-- Ablations: FDM only, IDM only, two-body FDM+IDM, three-body without PAM reward, full
-  three-body, different C/N.
-- At least 3 training seeds; report mean and trajectory-level 95% CI.
-- Freeze hyperparameters before test; report compute per run.
-- Gate: full three-body improves primary free-running metric over strongest paired ablation on
-  held-out test with CI excluding 0. Otherwise the paper remains a method/protocol manuscript with explicitly pending empirical claims.
+- Frozen G4 revision-2 (`docs/PAPER/G4_THREE_BODY_V3_PROTOCOL.json`, 2026-12-28T08:22:11Z)
+  launched `two_body`, `no_pam_reward`, and `full` across seeds 42--44 with 450 optimizer
+  steps each (nine jobs), after G2 passed under v3. At the 2026-12-29T08:00Z snapshot seven
+  jobs are training-complete (all three `two_body`, all three `no_pam_reward`, and `full@42`,
+  all return code 0) while `full@43` (422/450) and `full@44` (369/450) remain active;
+  3,941/4,050 steps are logged with no reported error/OOM (E25). Do not adjust the protocol
+  mid-run.
+- Still unrun: FDM-only, IDM-only, copy/shuffled-plan model controls, and C/N sensitivity
+  training. Sensitivity-grid data are staged and audited (E16), so no C/N robustness claim
+  can be made.
+- Three seeds with matched budget, distinct frozen role checkpoints, checkpoint cleanup, and
+  trajectory-cluster intervals are required. Seven jobs have completed training but no
+  validation evaluation exists; do not convert training completion, the reward-gate pass, or
+  interim telemetry into a GRPO/three-body result.
 
-## 2. Hourly-wake plan (7 wakes total)
+## 2. Revised execution order
 
-| Wake | Main outcome | Deliverables | Stop condition |
-|---|---|---|---|
-| 1 | Inventory, evidence ledger, related work, paper thesis | `RESEARCH_NOTES.md`, `EVIDENCE_LEDGER.md`, `PAPER_OUTLINE.md`, `EXECUTION_PLAN.md` | Done when claims map to readable artifacts and no fabricated numbers |
-| 2 | Complete manuscript skeleton | `main.tex` with all sections/tables/placeholders; `refs.bib` verified metadata | Every table row resolves to ledger; pending marked visually |
-| 3 | Code/framework audit | Section 6 accuracy; test/smoke log summary; known limitations list | No untested component described as validated |
-| 4 | Bounded GPU diagnostics (if resource permits) | Time-boxed reward/PAM/rollout audit or recorded blocker | Do not start full training unless G2 passes and a clear budget exists |
-| 5 | Integrate results and figures | Regenerate figures from JSON; update tables/CIs/limitations | All figures script-derived; no hand-entered numbers |
-| 6 | Independent review pass | Internal reviewer checklist, fixed claims, tightened abstract/intro, compile check | Remove overclaims; fix reproducibility gaps |
-| 7 | Final report/package | PDF/LaTeX package checklist, final status report | State completed contributions, blockers, and exact next experiments |
+1. **Historical role-evaluation queue (cancelled 2026-12-27):** IDM seeds 43/44 finished
+   and merged before cancellation: 12,672 records each, teacher NLL `0.100435/0.100007`,
+   format validity `1.0`, tracked to SwanLab as `5guftagt`/`kzpkm4gw`; free-run outputs
+   remain capped at 128 tokens vs mean target length 227.68 and are truncation-censored.
+   The pending FDM 42--44 stages and the queued corrected-IDM-256/closed-loop supervisor
+   were intentionally cancelled without running so GPUs could execute the frozen G2 recovery
+   intervention. Do not restart them automatically or report them as completed.
+2. **Correct evaluator protocol (not executed after cancellation):** validation action-plan
+   targets have max length 241, so a 256-token cap covers all targets; `generate_frames`
+   fixes FDM frame length independently at `gen_len*(1024+1)`. Old IDM artifacts remain
+   labelled 128-cap truncated diagnostics; no corrected-IDM-256 result exists.
+3. **Frozen G2 recovery v1/v2 audits (failed; E21/E22):** v1 seeds 42/43 passed while seed 44
+   failed strict nested ordering by 0.000221; v2 with schema-valid static JSON controls
+   passed nested checks in only 1/3 seeds. Both remain failed and unchanged.
+4. **Frozen G2 v3 audit (passed 2026-12-28; E23):** a fresh protocol with schema-valid static
+   JSON controls and a CE-anchored ordinal triplet objective passed all common and nested
+   checks in all three seeds (256/256 nested-order wins per seed), so **G2 passes under v3**.
+5. **G4 three-body GRPO arms (near-complete; E24/E25):** after G2 passed under v3, the frozen
+   G4 revision-2 protocol launched nine matched-budget jobs (`two_body`, `no_pam_reward`,
+   `full` x seeds 42--44, 450 steps each) at 2026-12-28T08:22:35Z. At the 2026-12-29T08:00Z
+   snapshot seven jobs are complete with return code 0 and `full@43`/`full@44` are active
+   (422/450 and 369/450), with 3,941/4,050 optimizer steps logged and no error/OOM; no
+   validation evaluation has run. H2--H4 remain pending; do not fill a positive three-body
+   table from training completion, the gate pass, or interim telemetry.
+6. C/N sensitivity training remains a lower priority after the primary G2/primary-arm path;
+   data audits are ready but are not results.
 
-## 3. Paper package layout
+## 3. What remains for the complete paper
 
-```
-docs/PAPER/
-  RESEARCH_NOTES.md      related work, venue strategy, auto-research notes
-  EVIDENCE_LEDGER.md     canonical numbers and source paths
-  PAPER_OUTLINE.md       claim-to-evidence outline and section plan
-  EXECUTION_PLAN.md      gates and wake schedule
-  PAPER_DRAFT.md         readable prose draft
-  main.tex               arXiv/NeurIPS-style LaTeX draft
-  refs.bib               verified bibliography entries
-```
+- **Completed:** mathematical formulation (C1--C3 derivations), reproducibility/code, primary
+  and grid data audits, nine role-SFT checkpoints, PAM ranking across seeds (E15), IDM
+  seeds 42--44 merged cap-128 diagnostics (E17/E19), failed original reward audits
+  (E11/E14), and the frozen G2 recovery audits (E20/E21, E22) plus the passing v3 protocol
+  and audit (E23; 3/3 seeds pass all common and nested checks).
+- **Missing for full empirical claims:** validation evaluation of the G4 arms (E25 has 7/9
+  jobs training-complete and 2 active at its 08:00Z snapshot); complete FDM role evaluation
+  and corrected IDM diagnostics remain unexecuted; evaluated ablations (H2--H4),
+  closed-loop PAM-to-FDM outcomes and locked test (H3), verified physical labels (H4), and
+  final compute accounting/figures remain missing.
+- **Paper status:** full manuscript and workshop copy report the method, completed
+  diagnostics, failed initial/v1/v2 reward audits, the passing v3 G2 audit, and the dated G4
+  near-complete status snapshot (E24/E25); no positive PAM/three-body claim is made. The
+  workshop copy compiled at 6 pages total (4-page main body plus references/appendix) on
+  2026-12-29; keep the 4-page main-content limit after edits.
 
-## 4. Resource policy
+## 4. Resource and logging policy
 
-- No experiment runs in this wake unless there is clear free GPU headroom and the run is
-  time-boxed to <= 30 minutes.
-- Check `nvidia-smi` read-only before any GPU job; do not kill or pause other users' processes.
-- One process per eligible GPU at a time; limit allocator memory; log to repository-local or
-  `/dev/shm` paths.
-- If resources are insufficient, write the exact blocker and continue manuscript/audit work.
+- Check `nvidia-smi`/disk before starting work; preserve telemetry; allow at most two
+  concurrent role-eval stages on the 8-GPU node unless a measured plan says otherwise.
+- Write all outputs under `/data/swirl-with-pam/repo/outputs/paper_pam/` (or repository-local
+  mirror), logs under `/data/swirl-with-pam/logs/`, temporary shards under
+  `/data/swirl-with-pam/tmp/`; avoid `/tmp` and `/` for large artifacts.
+- Use `/dev/shm/tmp` for local pytest temporary files and keep remote supervisor/tracker
+  scripts synced for reproducibility.

@@ -1,0 +1,137 @@
+{
+  "snapshot_utc": "2026-12-29T01:21:00Z",
+  "protocol": "docs/PAPER/G4_THREE_BODY_V3_PROTOCOL.json",
+  "protocol_revision": 2,
+  "protocol_frozen_at_utc": "2026-12-28T08:22:11Z",
+  "training_launch_utc": "2026-12-28T08:22:35Z",
+  "source": "remote output queue_status.json updated 2026-12-29T01:20:51Z; SwanLab phase summaries fetched for 54 post-launch runs; nvidia-smi/free/log greps at 2026-12-29T01:20Z",
+  "scope": "status snapshot only; no validation or test evaluation has been launched",
+  "evaluation_run": false,
+  "test_splits_locked": [
+    "id_test",
+    "ood_test"
+  ],
+  "jobs": {
+    "two_body@42": {
+      "status": "running",
+      "gpu": 0,
+      "phase": "fdm",
+      "iteration": 2,
+      "phase_step": 40,
+      "phase_steps": 75,
+      "completed_optimizer_steps": 340,
+      "planned_optimizer_steps": 450
+    },
+    "two_body@43": {
+      "status": "running",
+      "gpu": 1,
+      "phase": "fdm",
+      "iteration": 2,
+      "phase_step": 33,
+      "phase_steps": 75,
+      "completed_optimizer_steps": 333,
+      "planned_optimizer_steps": 450
+    },
+    "two_body@44": {
+      "status": "running",
+      "gpu": 2,
+      "phase": "fdm",
+      "iteration": 2,
+      "phase_step": 35,
+      "phase_steps": 75,
+      "completed_optimizer_steps": 335,
+      "planned_optimizer_steps": 450
+    },
+    "no_pam_reward@42": {
+      "status": "running",
+      "gpu": 3,
+      "phase": "pam",
+      "iteration": 2,
+      "phase_step": 10,
+      "phase_steps": 50,
+      "completed_optimizer_steps": 410,
+      "planned_optimizer_steps": 450
+    },
+    "no_pam_reward@43": {
+      "status": "running",
+      "gpu": 4,
+      "phase": "idm",
+      "iteration": 2,
+      "phase_step": 32,
+      "phase_steps": 50,
+      "completed_optimizer_steps": 382,
+      "planned_optimizer_steps": 450
+    },
+    "no_pam_reward@44": {
+      "status": "running",
+      "gpu": 5,
+      "phase": "idm",
+      "iteration": 2,
+      "phase_step": 21,
+      "phase_steps": 50,
+      "completed_optimizer_steps": 371,
+      "planned_optimizer_steps": 450
+    },
+    "full@42": {
+      "status": "running",
+      "gpu": 6,
+      "phase": "fdm",
+      "iteration": 2,
+      "phase_step": 17,
+      "phase_steps": 50,
+      "completed_optimizer_steps": 317,
+      "planned_optimizer_steps": 450
+    },
+    "full@43": {
+      "status": "running",
+      "gpu": 7,
+      "phase": "fdm",
+      "iteration": 2,
+      "phase_step": 2,
+      "phase_steps": 50,
+      "completed_optimizer_steps": 302,
+      "planned_optimizer_steps": 450
+    },
+    "full@44": {
+      "status": "pending",
+      "gpu": null,
+      "phase": "not_started",
+      "iteration": null,
+      "phase_step": 0,
+      "phase_steps": 0,
+      "completed_optimizer_steps": 0,
+      "planned_optimizer_steps": 450
+    }
+  },
+  "totals": {
+    "arm_seed_jobs": 9,
+    "active_jobs": 8,
+    "queued_jobs": 1,
+    "completed_optimizer_steps_active_jobs": 2790,
+    "planned_optimizer_steps_all_jobs": 4050,
+    "completed_fraction": 0.6888888888888889
+  },
+  "resources": {
+    "error_lines_in_training_logs": 0,
+    "oom_events": 0,
+    "host_memory_used_gib": 1457,
+    "host_memory_available_gib": 548,
+    "gpu_memory_used_gib": {
+      "0": 29771,
+      "1": 60971,
+      "2": 60971,
+      "3": 20491,
+      "4": 59171,
+      "5": 59171,
+      "6": 61551,
+      "7": 61551
+    },
+    "gpu_memory_note": "MiB used as reported by nvidia-smi; total 81559 MiB per H100",
+    "g4_output_disk_usage": "421G",
+    "data_filesystem_free": "12T"
+  },
+  "monitoring": {
+    "validation_results": null,
+    "training_telemetry_note": "Phase-level training telemetry is optimization diagnostics only; phase-average rewards are noisy and not validation evidence. Occasional zero-variance reward groups were observed (maximum phase-average zero-variance-group fraction 0.187 in two_body seed 44 IDM iteration 1). No mid-run protocol change was made."
+  }
+}

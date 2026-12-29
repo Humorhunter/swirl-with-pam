@@ -1,0 +1,181 @@
+{
+  "kind": "g2_recovery_gate_summary",
+  "created_at": "2026-12-28T06:48:58Z",
+  "protocol_version": "g2_recovery_v3",
+  "protocol_manifest_sha256": "e5398434e4df64a9b8a06f2746b46324b2ac22419e35d157a4f3986b514da1ee",
+  "criterion_mode": "proportional",
+  "nested_win_rate_threshold": 0.5,
+  "nested_chain_win_rate_threshold": 0.5,
+  "min_passing_seeds": 2,
+  "seeds": [
+    {
+      "training_seed": 42,
+      "audit_path": "outputs/paper_pam/recovery_g2_v3/audits/sft_fdm_ordinal_anchored_s42/reward_audit.json",
+      "protocol_version": "g2_recovery_v3",
+      "criterion_mode": "proportional",
+      "summary_passed": true,
+      "common_passed": true,
+      "nested_passed": true,
+      "common_checks": {
+        "all_scores_finite": true,
+        "all_plan_actions_schema_valid": true,
+        "true_gt_copy_mean": true,
+        "true_gt_copy_ci_low_gt_zero": true,
+        "true_gt_noop_mean": true,
+        "true_gt_noop_ci_low_gt_zero": true,
+        "true_gt_shuffled_mean": true,
+        "true_gt_shuffled_ci_low_gt_zero": true,
+        "true_gt_length_matched_mean": true,
+        "true_gt_length_matched_ci_low_gt_zero": true,
+        "score_variance_nonzero": true,
+        "perturbations_available": true,
+        "perturbation_plans_distinct": true,
+        "monotonic_true_gt_perturb_1": true,
+        "monotonic_true_gt_perturb_2": true
+      },
+      "nested_checks": {
+        "nested_mean_perturb_1_gt_perturb_2": true,
+        "nested_p1_gt_p2_win_rate_ge_threshold": true,
+        "nested_chain_win_rate_ge_threshold": true
+      },
+      "nested_ordering": {
+        "num_paired": 256,
+        "perturb_1_gt_perturb_2_wins": 256,
+        "perturb_1_gt_perturb_2_win_rate": 1.0,
+        "chain_true_gt_perturb_1_gt_perturb_2_wins": 256,
+        "chain_true_gt_perturb_1_gt_perturb_2_win_rate": 1.0,
+        "mean_perturb_1_minus_perturb_2": 0.032001495361328125,
+        "paired_perturb_1_minus_perturb_2": {
+          "n": 256,
+          "num_clusters": 256,
+          "mean": 0.032001495361328125,
+          "ci_low": 0.031398677825927736,
+          "ci_high": 0.03259286880493164,
+          "bootstrap_samples": 2000,
+          "bootstrap_seed": 20261228,
+          "candidate_mean": -0.6820259094238281,
+          "baseline_mean": -0.7140274047851562,
+          "win_rate": 1.0,
+          "tie_rate": 0.0
+        }
+      },
+      "reasons": []
+    },
+    {
+      "training_seed": 43,
+      "audit_path": "outputs/paper_pam/recovery_g2_v3/audits/sft_fdm_ordinal_anchored_s43/reward_audit.json",
+      "protocol_version": "g2_recovery_v3",
+      "criterion_mode": "proportional",
+      "summary_passed": true,
+      "common_passed": true,
+      "nested_passed": true,
+      "common_checks": {
+        "all_scores_finite": true,
+        "all_plan_actions_schema_valid": true,
+        "true_gt_copy_mean": true,
+        "true_gt_copy_ci_low_gt_zero": true,
+        "true_gt_noop_mean": true,
+        "true_gt_noop_ci_low_gt_zero": true,
+        "true_gt_shuffled_mean": true,
+        "true_gt_shuffled_ci_low_gt_zero": true,
+        "true_gt_length_matched_mean": true,
+        "true_gt_length_matched_ci_low_gt_zero": true,
+        "score_variance_nonzero": true,
+        "perturbations_available": true,
+        "perturbation_plans_distinct": true,
+        "monotonic_true_gt_perturb_1": true,
+        "monotonic_true_gt_perturb_2": true
+      },
+      "nested_checks": {
+        "nested_mean_perturb_1_gt_perturb_2": true,
+        "nested_p1_gt_p2_win_rate_ge_threshold": true,
+        "nested_chain_win_rate_ge_threshold": true
+      },
+      "nested_ordering": {
+        "num_paired": 256,
+        "perturb_1_gt_perturb_2_wins": 256,
+        "perturb_1_gt_perturb_2_win_rate": 1.0,
+        "chain_true_gt_perturb_1_gt_perturb_2_wins": 256,
+        "chain_true_gt_perturb_1_gt_perturb_2_win_rate": 1.0,
+        "mean_perturb_1_minus_perturb_2": 0.0314788818359375,
+        "paired_perturb_1_minus_perturb_2": {
+          "n": 256,
+          "num_clusters": 256,
+          "mean": 0.0314788818359375,
+          "ci_low": 0.03089141845703125,
+          "ci_high": 0.032039642333984375,
+          "bootstrap_samples": 2000,
+          "bootstrap_seed": 20261228,
+          "candidate_mean": -0.6799736022949219,
+          "baseline_mean": -0.7114524841308594,
+          "win_rate": 1.0,
+          "tie_rate": 0.0
+        }
+      },
+      "reasons": []
+    },
+    {
+      "training_seed": 44,
+      "audit_path": "outputs/paper_pam/recovery_g2_v3/audits/sft_fdm_ordinal_anchored_s44/reward_audit.json",
+      "protocol_version": "g2_recovery_v3",
+      "criterion_mode": "proportional",
+      "summary_passed": true,
+      "common_passed": true,
+      "nested_passed": true,
+      "common_checks": {
+        "all_scores_finite": true,
+        "all_plan_actions_schema_valid": true,
+        "true_gt_copy_mean": true,
+        "true_gt_copy_ci_low_gt_zero": true,
+        "true_gt_noop_mean": true,
+        "true_gt_noop_ci_low_gt_zero": true,
+        "true_gt_shuffled_mean": true,
+        "true_gt_shuffled_ci_low_gt_zero": true,
+        "true_gt_length_matched_mean": true,
+        "true_gt_length_matched_ci_low_gt_zero": true,
+        "score_variance_nonzero": true,
+        "perturbations_available": true,
+        "perturbation_plans_distinct": true,
+        "monotonic_true_gt_perturb_1": true,
+        "monotonic_true_gt_perturb_2": true
+      },
+      "nested_checks": {
+        "nested_mean_perturb_1_gt_perturb_2": true,
+        "nested_p1_gt_p2_win_rate_ge_threshold": true,
+        "nested_chain_win_rate_ge_threshold": true
+      },
+      "nested_ordering": {
+        "num_paired": 256,
+        "perturb_1_gt_perturb_2_wins": 256,
+        "perturb_1_gt_perturb_2_win_rate": 1.0,
+        "chain_true_gt_perturb_1_gt_perturb_2_wins": 256,
+        "chain_true_gt_perturb_1_gt_perturb_2_win_rate": 1.0,
+        "mean_perturb_1_minus_perturb_2": 0.032604217529296875,
+        "paired_perturb_1_minus_perturb_2": {
+          "n": 256,
+          "num_clusters": 256,
+          "mean": 0.032604217529296875,
+          "ci_low": 0.032032012939453125,
+          "ci_high": 0.03314971923828125,
+          "bootstrap_samples": 2000,
+          "bootstrap_seed": 20261228,
+          "candidate_mean": -0.6826362609863281,
+          "baseline_mean": -0.715240478515625,
+          "win_rate": 1.0,
+          "tie_rate": 0.0
+        }
+      },
+      "reasons": []
+    }
+  ],
+  "common_checks_all_seeds_passed": true,
+  "passing_seed_count": 3,
+  "passing_seeds": [
+    42,
+    43,
+    44
+  ],
+  "failed_common_seeds": [],
+  "reasons": [],
+  "passed": true
+}

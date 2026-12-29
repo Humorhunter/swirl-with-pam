@@ -1,0 +1,172 @@
+{
+  "snapshot_utc": "2026-12-29T08:00:00Z",
+  "protocol": "docs/PAPER/G4_THREE_BODY_V3_PROTOCOL.json",
+  "protocol_revision": 2,
+  "protocol_frozen_at_utc": "2026-12-28T08:22:11Z",
+  "training_launch_utc": "2026-12-28T08:22:35Z",
+  "source": "remote output queue_status.json updated 2026-12-29T07:59:44Z; ps/nvidia-smi/log tails and evaluation process check at 2026-12-29T07:59:50Z",
+  "scope": "status snapshot only; no validation or test evaluation has been launched",
+  "evaluation_run": false,
+  "test_splits_locked": [
+    "id_test",
+    "ood_test"
+  ],
+  "jobs": {
+    "two_body@42": {
+      "arm": "two_body",
+      "seed": 42,
+      "status": "completed",
+      "gpu": 0,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T05:32:43.491521Z",
+      "returncode": 0
+    },
+    "two_body@43": {
+      "arm": "two_body",
+      "seed": 43,
+      "status": "completed",
+      "gpu": 1,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T06:05:53.708058Z",
+      "returncode": 0
+    },
+    "two_body@44": {
+      "arm": "two_body",
+      "seed": 44,
+      "status": "completed",
+      "gpu": 2,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T05:56:13.645337Z",
+      "returncode": 0
+    },
+    "no_pam_reward@42": {
+      "arm": "no_pam_reward",
+      "seed": 42,
+      "status": "completed",
+      "gpu": 3,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T02:43:02.359802Z",
+      "returncode": 0
+    },
+    "no_pam_reward@43": {
+      "arm": "no_pam_reward",
+      "seed": 43,
+      "status": "completed",
+      "gpu": 4,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T03:18:42.620211Z",
+      "returncode": 0
+    },
+    "no_pam_reward@44": {
+      "arm": "no_pam_reward",
+      "seed": 44,
+      "status": "completed",
+      "gpu": 5,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T03:45:42.797872Z",
+      "returncode": 0
+    },
+    "full@42": {
+      "arm": "full",
+      "seed": 42,
+      "status": "completed",
+      "gpu": 6,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T07:31:24.241809Z",
+      "returncode": 0
+    },
+    "full@43": {
+      "arm": "full",
+      "seed": 43,
+      "status": "running",
+      "gpu": 7,
+      "phase": "pam",
+      "iteration": 2,
+      "phase_step": 22,
+      "phase_steps": 50,
+      "completed_optimizer_steps": 422,
+      "planned_optimizer_steps": 450,
+      "returncode": null
+    },
+    "full@44": {
+      "arm": "full",
+      "seed": 44,
+      "status": "running",
+      "gpu": 3,
+      "phase": "idm",
+      "iteration": 2,
+      "phase_step": 19,
+      "phase_steps": 50,
+      "completed_optimizer_steps": 369,
+      "planned_optimizer_steps": 450,
+      "returncode": null
+    }
+  },
+  "totals": {
+    "arm_seed_jobs": 9,
+    "completed_jobs": 7,
+    "active_jobs": 2,
+    "queued_jobs": 0,
+    "completed_optimizer_steps": 3941,
+    "planned_optimizer_steps": 4050,
+    "completed_fraction": 0.9730864197530864
+  },
+  "resources": {
+    "error_lines_in_running_training_logs": 0,
+    "oom_events_in_running_logs": 0,
+    "gpu_memory_used_mib_by_gpu": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 22369,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 59271
+    },
+    "gpu_memory_note": "nvidia-smi reports zero memory used on GPUs 0,1,2,4,5,6 after seven jobs finished; GPU3 and GPU7 host the two running jobs (total 81559 MiB per H100)",
+    "running_jobs": [
+      "full@43 (GPU7; PAM iter2 step 22/50; total 422/450)",
+      "full@44 (GPU3; IDM iter2 step 19/50; total 369/450)"
+    ]
+  },
+  "monitoring": {
+    "validation_results": null,
+    "training_telemetry_note": "Seven jobs have completed all 450 optimizer steps with returncode 0. The remaining two full-arm jobs are active. No validation evaluation is running. Earlier phase-level telemetry diagnostics are recorded in the 2026-12-29T01:21Z snapshot; training completion is not evaluation and supports no positive claim."
+  }
+}

@@ -16,16 +16,20 @@ The verified experiments are diagnostic and mostly negative:
   validity do not.
 - Several interface, label, leakage, and token-accounting failures are reproducible.
 
-The three-body (FDM/IDM/PAM) trajectory implementation has passed unit tests and real-data
-smoke tests, but there is no trained PAM checkpoint and no completed three-body ablation.
+Status update (2026-12-26): nine locked role-SFT checkpoints and primary/grid data audits
+exist. Supervised PAM ranking is a positive diagnostic on validation (E15); initial and
+v1/v2 frozen FDM reward audits fail Gate G2, but the frozen v3 CE-anchored ordinal triplet
+protocol passes all common and nested checks in all three seeds (E23). IDM free-run evaluation
+is partial and 128-token-capped (E17), and there is still no trained three-body/GRPO
+checkpoint or positive three-body ablation.
 
 ### Viable paper tracks
 
 | Track | Claim | Venue fit | Status |
 |---|---|---|---|
-| A. Diagnostic / negative-results paper | Why state-only latent-action visual world models fail to produce physical motion, and how to measure it honestly | NeurIPS Datasets & Benchmarks (Reproducibility, Auditing, and Stress-Testing), ICLR/ICML workshops, arXiv | Supportable now with caveats |
-| B. Method paper | Three-body mutual training with PAM improves multi-step physical prediction over paired baselines | NeurIPS/ICLR/CVPR main track | Not yet supportable; requires held-out multi-seed gains |
-| C. Hybrid | Diagnostic protocol + proposed three-body framework + preliminary engineering validation | arXiv now; extend to Track B only if experiments pass gates | Best current draft strategy |
+| A. Diagnostic / negative-results paper | Why state-only latent-action visual world models fail to produce physical motion, and how to measure it honestly | NeurIPS Datasets & Benchmarks (Reproducibility, Auditing, and Stress-Testing), ICLR/ICML workshops, arXiv | Supportable now, now including role-SFT, failed initial/v1/v2 G2 evidence, and the v3 G2 pass with caveats |
+| B. Method paper | Three-body mutual training with PAM improves multi-step physical prediction over paired baselines | NeurIPS/ICLR/CVPR main track | Not supportable; G2 passes under v3 but GRPO/three-body and held-out closed-loop gains are missing |
+| C. Hybrid | Diagnostic protocol + proposed three-body framework + role-SFT diagnostics | arXiv now; extend to Track B only if downstream gates pass | Best current draft strategy |
 
 Recommendation: write Track C as an honest method/protocol paper with explicitly pending empirical validation. Keep every unsupported
 method claim as a clearly marked pending experiment, not as a result. A main-track positive
@@ -144,4 +148,59 @@ Our adaptation:
 - `docs/PAPER/EVIDENCE_LEDGER.md` is the canonical evidence source.
 - `docs/PAPER/PAPER_DRAFT.md` and `docs/PAPER/main.tex` may only cite numbers present there.
 - Missing experiments are marked `PENDING`; never filled by extrapolation.
-- The story is explicitly a method/protocol paper with pending empirical claims unless positive results clear the gates.
+- The story is explicitly a method/diagnostic paper until downstream G4/training evidence
+  completes; G2 now passes under v3 and G4 is running, but role-SFT/PAM ranking, reward-gate,
+  and interim training evidence must remain scoped accordingly and no positive GRPO/three-body
+  claim exists.
+
+## 5. Scope update 2026-12-27
+
+- The old role-eval/follow-up queue was cancelled to run the frozen G2 recovery experiment.
+  IDM seeds 43/44 merged before cancellation (12,672 records each), but their free-run metrics
+  share the 128-token truncation caveat with seed 42; the corrected 256-token and closed-loop
+  diagnostics were not executed. Do not report them as pending results that will arrive.
+- A frozen, disjoint G2 recovery protocol (`docs/PAPER/G2_RECOVERY_PROTOCOL.md`) replaces the
+  earlier plan-to-plan language: 128 untouched validation transitions, nested perturbation
+  controls, single action-contrastive intervention at fixed 792-step budget. Results are
+  pending; G2 remains failed until all three seeds pass.
+
+### 5.1 Outcome (2026-12-27)
+
+The frozen action-contrastive recovery intervention completed all three seeds and lifted
+true-vs-control separation by roughly two orders of magnitude over E14. On the frozen
+128-transition nested audit, seeds 42 and 43 pass every check with paired 95% CIs excluding
+zero; seed 44 passes every check except strict nested `perturb_1 > perturb_2` (mean gap
+`-0.000221`). Because all three seeds were required to pass independently, Gate G2 remains
+failed and no GRPO/three-body claims are authorized. This is a strong diagnostic finding:
+the auxiliary objective repairs action conditioning in two seeds and nearly does so in the
+third, but pre-registered multi-seed reliability is not established. Do not tune on this
+confirmation subset; report the near-miss and strict failure.
+
+
+### 5.2 G2 v3 outcome (2026-12-28)
+
+A fresh frozen v3 protocol with schema-valid static JSON controls and a CE-anchored ordinal
+triplet FDM objective passed all common and nested checks in all three seeds (256/256
+nested-order wins per seed), so Gate G2 passes under v3; v1 and v2 remain failed. This is a
+validation reward-gate result, not a GRPO or three-body gain. No GRPO, closed-loop, or
+locked-test run has been executed.
+
+### 5.3 G4 rev2 launch status (2026-12-29)
+
+After G2 passed under v3, frozen G4 revision-2 launched nine three-body GRPO arm-seed jobs
+(`two_body`, `no_pam_reward`, `full` x seeds 42--44; 450 optimizer steps each) on
+2026-12-28T08:22:35Z. At the 2026-12-29T01:21Z status snapshot (E24), eight jobs are active
+with 2,790/4,050 optimizer steps logged and no reported error/OOM, and `full@44` is queued.
+No arm has completed, no validation evaluation has launched, and `id_test`/`ood_test` remain
+locked. Interim phase telemetry is not a result; occasional zero-variance reward groups
+(phase-average up to 0.187) and noisy phase-average rewards are monitoring caveats, not a
+basis for mid-run protocol changes or a positive claim.
+
+### 5.4 G4 rev2 status at 2026-12-29T08:00Z
+
+Seven of nine G4 jobs have completed all 450 optimizer steps with return code 0 (all three
+`two_body`, all three `no_pam_reward`, and `full@42`); `full@43` (422/450) and `full@44`
+(369/450) remain active on GPU7/GPU3, with 3,941/4,050 optimizer steps logged and no
+reported error/OOM (E25). No validation evaluation has launched and `id_test`/`ood_test`
+remain locked. Training completion is not evaluation; no positive GRPO/three-body claim is
+authorized. Do not adjust G4 mid-run.

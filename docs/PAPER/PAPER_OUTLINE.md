@@ -7,10 +7,10 @@
 ## One-sentence thesis
 
 A history-conditioned predictive action model (PAM) is the latent action prior in a joint
-variational forward/inverse dynamics model; coupled with a policy-optimized reciprocal
-training scheme and strict data/reward/closed-loop gates, it offers a principled way to make
-multi-step video world models motion- and physics-consistent, with positive empirical claims
-pending held-out multi-seed validation.
+variational forward/inverse dynamics model; its mathematical role and staged evaluation
+protocol are supported, while trained role diagnostics show promising supervised plan ranking
+but a failed frozen-FDM reward audit. Positive PAM/three-body empirical claims therefore
+remain blocked by explicit gates.
 
 ## Contribution claims
 
@@ -18,14 +18,15 @@ pending held-out multi-seed validation.
 |---|---|---|
 | C1. PAM can be a latent-variable prior, not merely an auxiliary text head. | ELBO (Eq. 8), posterior identity (Eq. 9), conditional-MI lower bound (Eq. 10). | Mathematical derivation; no trained gain claimed. |
 | C2. PAM reweights ambiguous plans by history regularities. | Proposition 1 and KL/posterior decomposition. | Provable prior reweighting; cannot create support absent from data or likelihood. |
-| C3. Reciprocal GRPO rewards can be tied to ELBO and MI bounds. | FDM reward (Eq. 11), IDM reward (Eq. 12), PAM distillation/GRPO rewards (Eqs. 13--14), GRPO objective (Eq. 15). | Derivation plus staged protocol; H1--H4 pending. |
-| C4. Token fit and format success can hide copy collapse or unverified labels. | Diagnostic evidence in E1--E9 and Appendix D table. | Scoped to readable Dominoes/physics audits, single seed and reused dev; motivates gates. |
-| C5. A reproducible framework and pre-registered evaluation are necessary before claiming gain. | Canonical windows/prompts, 207 passing local tests, split guard, reward/reference separation, closed-loop rollout evaluator. | Engineering readiness only; no positive PAM/three-body result claimed. |
+| C3. Reciprocal GRPO rewards can be tied to ELBO and MI bounds. | FDM reward (Eq. 11), IDM reward (Eq. 12), PAM distillation/GRPO rewards (Eqs. 13--14), GRPO objective (Eq. 15); staged code/configs and gate design; v3 G2 audit (E23); G4 rev2 status snapshots (E24/E25). | Derivation and pre-registered protocol; G2 passes under v3 with 3/3 seeds passing, and G4 three-body GRPO training has 7/9 jobs complete and 2 active with no evaluated outcome, so no GRPO/three-body claim yet. |
+| C4. Token fit, format success, and supervised ranking alone can hide copy collapse or reward failure. | Diagnostics E1--E9, E11, E13--E15, E17; negative FDM reward audit E14 and partial IDM diagnostic E17. | Scoped to readable Dominoes/physics audits and role-SFT validation diagnostics; not universal impossibility claims. |
+| C5. A reproducible framework and pre-registered evaluation are necessary before claiming gain. | Canonical windows/prompts, 241 passing local tests, passed primary/grid data audits (E16), split guard, reward/reference separation, closed-loop rollout evaluator, frozen G4 rev2 protocol/status (E24/E25). | Engineering readiness plus completed role-SFT diagnostics, v3 G2 pass, and near-complete G4 training; no positive PAM/three-body result claimed. |
 
 ## Section plan (current main.tex)
 
 1. **Introduction** — motivation, latent-plan ambiguity, copy-collapse and label pitfalls,
-   contributions, explicit method/protocol status.
+   contributions, explicit method/protocol/diagnostic status (nine role SFTs complete; G2
+   passes under v3 while initial/v1/v2 audits failed).
 2. **Related Work** — SWIRL/self-improving latent-action world models, identifiability and
    controlled world models, latent-action video/planning, physical interaction video.
 3. **Method: PAM as a Latent Action Prior**
@@ -40,26 +41,49 @@ pending held-out multi-seed validation.
    - prior-reweighting proposition.
 4. **Failure Modes and Guardrails** — physical/RGB alignment, split/future leakage, token
    accounting, canonical prompts, reward monotonicity/variance/hacking checks, copy-aware
-   evaluation metrics and trajectory-level bootstrap.
-5. **Experimental Protocol** — data and splits, arm/ablation matrix, hypotheses H1--H4 with
-   pre-registered gates, statistical analysis, gate figure, and five-stage execution from audit
-   to locked test.
-6. **Empirical Status and Diagnostic Evidence** — honest summary of readable loss-vs-rollout
-   dissociation, diagnostic-gap figure, label unavailability, software readiness, and pending
-   H1--H4.
-7. **Limitations** — prior cannot create evidence, reward gaming risk, missing physical labels,
-   single-seed diagnostics, excluded unreadable artifacts, no trained three-body checkpoint.
-8. **Conclusion** — method and falsifiable path to empirical validation.
+   evaluation metrics and trajectory-level bootstrap; reward-gate failure as motivating case.
+5. **Experimental Protocol** — primary `(3,2)` data and splits, sensitivity data grids,
+   arm/ablation matrix, hypotheses H1--H4 with pre-registered gates, statistical analysis,
+   gate figure, and staged execution from audit to locked test.
+6. **Empirical Status and Diagnostic Evidence** — honest summary of:
+   - loss-vs-rollout dissociation and physical-label unavailability;
+   - nine locked role-SFTs and their validation CE (no test);
+   - completed PAM plan-ranking across three seeds (E15), clearly scoped as supervised
+     teacher-forced ranking;
+   - failed frozen FDM reward audits across all seeds (E11/E14), establishing initial G2
+     failure;
+   - initial and v1/v2 frozen FDM reward audits fail Gate G2; a fresh frozen v3 protocol
+     (E23) with schema-valid static-JSON controls and a CE-anchored ordinal triplet objective
+     passes every common and nested check in all three seeds (256/256 nested-order wins per
+     seed), so G2 passes under v3; frozen G4 rev2 then launched nine three-body GRPO
+     arm-seed jobs, with 7 completed and 2 active and no evaluated outcome at the
+     2026-12-29T08:00Z snapshot (E25);
+   - IDM seeds 42--44 merged diagnostics with 128-token generation-cap caveat (E17/E19);
+     queued corrected-256 and closed-loop diagnostics were cancelled, so no untruncated
+     result exists;
+   - software/data readiness (241 tests; E16 grids are data-only; E24/E25 status snapshots).
+7. **Limitations** — prior cannot create evidence, failed initial/v1/v2 FDM reward
+   conditioning, missing physical labels, truncated evaluation protocol, role-SFT diagnostics
+   not closed-loop three-body, zero-variance G4 reward groups, excluded unreadable artifacts.
+8. **Conclusion** — method plus diagnostic evidence; initial/v1/v2 reward audits failed G2,
+   but the frozen v3 CE-anchored ordinal triplet protocol passes all common and nested checks
+   in all three seeds (E23). G4 three-body GRPO has 7/9 jobs training-complete but no
+   evaluation; H3/H4 remain pending, and no positive PAM/three-body/physical claim is made.
 9. **Appendix** — prompt/label/reward contract; posterior and MI derivations; reproducibility
-   commands; local evidence summary; NeurIPS checklist notes.
+   commands and 241-test status; evidence summary table; NeurIPS checklist notes.
 
 ## Claims we must NOT make
 
-- That three-body SWIRL/PAM improves physical prediction or video quality; no trained
-  multi-seed checkpoint exists in readable local artifacts (H1--H4 pending).
+- That three-body SWIRL/PAM improves physical prediction or video quality; G4 has 7/9 jobs
+  training-complete but no evaluated arm. Gate G2 passes under v3, but no downstream outcome
+  exists.
+- That PAM GRPO reward conditioning, closed-loop PAM-to-FDM rollout gain, or C/N sensitivity
+  has been demonstrated; only data readiness and role-SFT diagnostics exist.
 - That the model has learned physical laws, object identity, contacts, or gravity from token
   loss, format accuracy, or PAM prior likelihood alone.
 - That token validity or low teacher-forced CE establishes world-model capability.
-- That single-seed reused-dev null diagnostics prove universal impossibility.
+- That free-running IDM exact match from the 128-token-capped run establishes plan-recovery
+  failure; the cap is shorter than mean target length (~227.7 tokens).
+- That single-seed reused-dev diagnostics prove universal impossibility.
 - That inaccessible October/November shared results support any claim.
 - That PAM's prior can recover physical information absent from the likelihood or data.
