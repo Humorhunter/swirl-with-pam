@@ -27,13 +27,21 @@ def interleave_images(
     if len(image_indices) != len(vq_tokens_list):
         return None
 
+    device = text_ids.device
+    if vq_tokens_list:
+        device = vq_tokens_list[0].device
+
     segments: List[torch.Tensor] = []
     previous = 0
     for index, image_index in enumerate(image_indices):
-        segments.append(text_ids[previous:image_index])
-        segments.append(vq_tokens_list[index].to(dtype=torch.long).reshape(-1))
+        segments.append(text_ids[previous:image_index].to(device=device))
+        segments.append(
+            vq_tokens_list[index]
+            .to(device=device, dtype=torch.long)
+            .reshape(-1)
+        )
         previous = int(image_index) + 1
-    segments.append(text_ids[previous:])
+    segments.append(text_ids[previous:].to(device=device))
     return torch.cat(segments, dim=0)
 
 

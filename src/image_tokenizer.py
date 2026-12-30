@@ -22,28 +22,31 @@ class ImageTokenizer(ABC):
 
 
 class ChameleonImageTokenizer(ImageTokenizer):
-    """Image tokenizer for Chameleon (VQGAN-based)"""
-    
-    def __init__(self, cfg_path: str, ckpt_path: str, device: str):
-        from chameleon.inference.image_tokenizer import ImageTokenizer as ChameleonVQGAN
+    """Local Chameleon VQGAN image tokenizer (no external chameleon package)."""
 
-        self.tokenizer = ChameleonVQGAN(
-            cfg_path=cfg_path, 
-            ckpt_path=ckpt_path, 
-            device=device
+    def __init__(self, cfg_path: str, ckpt_path: str, device: str):
+        from domino.vqgan import LocalChameleonVQ
+
+        self.tokenizer = LocalChameleonVQ(
+            cfg_path=cfg_path,
+            ckpt_path=ckpt_path,
+            device=device,
         )
-    
+
     def encode(self, images: Union[Image.Image, List[Image.Image]]) -> torch.Tensor:
         if isinstance(images, Image.Image):
             images = [images]
-        image_token_list = [self.tokenizer.img_tokens_from_pil(img) for img in images]
+        image_token_list = [
+            self.tokenizer.img_tokens_from_pil(img).reshape(-1) for img in images
+        ]
         return torch.stack(image_token_list, dim=0)
-    
+
     def decode(self, token_ids: torch.Tensor) -> Union[Image.Image, List[Image.Image]]:
+        if token_ids.ndim == 1:
+            token_ids = token_ids.unsqueeze(0)
         images = []
         for ids in token_ids:
-            img = self.tokenizer.pil_from_img_toks(ids)
-            images.append(img)
+            images.append(self.tokenizer.pil_from_img_toks(ids))
         return images
 
 

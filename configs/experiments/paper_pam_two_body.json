@@ -1,0 +1,180 @@
+{
+  "name": "paper_pam_two_body",
+  "matrix_version": 1,
+  "arm": "two_body",
+  "defaults": {
+    "dataset_root": "${SWIRL_DATASET_ROOT:-outputs/paper_pam/data/c3n2}",
+    "raw_dataset_root": "${SWIRL_RAW_DATASET_ROOT:-/DATA/DATANAS1/wangh/datasets/PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes}",
+    "model_path": "${SWIRL_MODEL_DIR:-/DATA/DATANAS1/wangh/swirl-with-pam/models/Liquid_V1_7B}",
+    "python": "${SWIRL_PYTHON:-python}",
+    "sft_deepspeed_gpus": "${SWIRL_SFT_GPUS:-8}",
+    "sft_deepspeed_config": "${SWIRL_SFT_DEEPSPEED_CONFIG:-src/grpo/ds_config_zero2.json}",
+    "context_len": 3,
+    "gen_len": 2,
+    "idp_reward_model_path": "${SWIRL_IDP_REWARD_MODEL_DIR:-/DATA/DATANAS1/wangh/swirl-with-pam/models/swirl_official_idm_iter1}",
+    "fdm_reward_model_path": "${SWIRL_FDM_REWARD_MODEL_DIR:-/DATA/DATANAS1/wangh/swirl-with-pam/models/domino_swirl_fdm}",
+    "seed": 42,
+    "generation_seeds": "42,43,44,45",
+    "temperature": 0.75,
+    "top_p": 0.96,
+    "top_k": 4096,
+    "motion_mask_config": "configs/domino_action_free/motion_mask_v1.json",
+    "tracking": {
+      "project": "${SWIRL_TRACK_PROJECT:-swirl-paper-pam}",
+      "mode": "${SWIRL_TRACK_MODE:-disabled}",
+      "group": "${SWIRL_TRACK_GROUP:-paper_pam}",
+      "tags": [
+        "paper",
+        "pam",
+        "three-body"
+      ]
+    },
+    "roles_root": "${SWIRL_ROLES_ROOT:-outputs/paper_pam/roles/c3n2}",
+    "arms_root": "${SWIRL_ARMS_ROOT:-outputs/paper_pam/runs/c3n2}",
+    "output_root": "${SWIRL_ARMS_ROOT:-outputs/paper_pam/runs/c3n2}/two_body"
+  },
+  "assets": {
+    "vq_vae_config_path": "${SWIRL_VQ_CONFIG:-/DATA/DATANAS1/wangh/swirl-with-pam/vision_tokenizers/chameleon/vqgan.yaml}",
+    "vq_vae_checkpoint_path": "${SWIRL_VQ_CHECKPOINT:-/DATA/DATANAS1/wangh/swirl-with-pam/vision_tokenizers/chameleon/vqgan.ckpt}",
+    "require_vq_import": true,
+    "require_lpips": true,
+    "lpips_checkpoint": "${SWIRL_LPIPS_CHECKPOINT:-outputs/paper_pam/cache/torch/hub/checkpoints/alexnet-owt-7be5be79.pth}",
+    "lpips_checkpoint_sha256": "7be5be791159472b1fbf3c69796f7cb30dca7ad8466c2df70058c37116cdee02",
+    "check_disk": true,
+    "min_free_gib": 20,
+    "check_gpu": false
+  },
+  "rounds": [
+    [
+      {
+        "name": "train_two_body_s42",
+        "type": "train_three_body",
+        "model_path": "initial",
+        "fdm_checkpoint": "${roles_root}/sft_fdm_s42/final",
+        "idm_checkpoint": "${roles_root}/sft_idm_s42/final",
+        "output_dir": "${arms_root}/two_body/train_s42",
+        "args": {
+          "arm": "two_body",
+          "phases": "fdm,idm",
+          "phase_reward_weights": "{\"fdm\":[[\"idp\",1.0]],\"idm\":[[\"fdp\",1.0]]}",
+          "retention_policy": "final_only",
+          "num_iterations": 3,
+          "steps_per_phase": 75,
+          "per_device_batch_size": 1,
+          "num_generations": 4,
+          "chunk_size": 1,
+          "learning_rate": 1e-06,
+          "beta": 0.04,
+          "gen_len": 2,
+          "gradient_checkpointing": true,
+          "max_completion_length": 128,
+          "our_temperature": 0.75,
+          "our_top_p": 0.96,
+          "our_top_k": 4096,
+          "seed": 42,
+          "resume_from_checkpoint": false
+        }
+      },
+      {
+        "name": "eval_two_body_fdm_copy_s42",
+        "type": "eval",
+        "task": "fdm",
+        "mode": "fdm_rollout",
+        "model_path": {
+          "source": "three_body",
+          "name": "train_two_body_s42",
+          "phase": "fdm"
+        },
+        "data_path": "${dataset_root}/tokenized/trajectory_fdm/val/hf_dataset",
+        "output": "${arms_root}/two_body/evaluations/two_body_fdm_copy_s42.json",
+        "plan_mode": "copy"
+      },
+      {
+        "name": "train_two_body_s43",
+        "type": "train_three_body",
+        "model_path": "initial",
+        "fdm_checkpoint": "${roles_root}/sft_fdm_s43/final",
+        "idm_checkpoint": "${roles_root}/sft_idm_s43/final",
+        "output_dir": "${arms_root}/two_body/train_s43",
+        "args": {
+          "arm": "two_body",
+          "phases": "fdm,idm",
+          "phase_reward_weights": "{\"fdm\":[[\"idp\",1.0]],\"idm\":[[\"fdp\",1.0]]}",
+          "retention_policy": "final_only",
+          "num_iterations": 3,
+          "steps_per_phase": 75,
+          "per_device_batch_size": 1,
+          "num_generations": 4,
+          "chunk_size": 1,
+          "learning_rate": 1e-06,
+          "beta": 0.04,
+          "gen_len": 2,
+          "gradient_checkpointing": true,
+          "max_completion_length": 128,
+          "our_temperature": 0.75,
+          "our_top_p": 0.96,
+          "our_top_k": 4096,
+          "seed": 43,
+          "resume_from_checkpoint": false
+        }
+      },
+      {
+        "name": "eval_two_body_fdm_copy_s43",
+        "type": "eval",
+        "task": "fdm",
+        "mode": "fdm_rollout",
+        "model_path": {
+          "source": "three_body",
+          "name": "train_two_body_s43",
+          "phase": "fdm"
+        },
+        "data_path": "${dataset_root}/tokenized/trajectory_fdm/val/hf_dataset",
+        "output": "${arms_root}/two_body/evaluations/two_body_fdm_copy_s43.json",
+        "plan_mode": "copy"
+      },
+      {
+        "name": "train_two_body_s44",
+        "type": "train_three_body",
+        "model_path": "initial",
+        "fdm_checkpoint": "${roles_root}/sft_fdm_s44/final",
+        "idm_checkpoint": "${roles_root}/sft_idm_s44/final",
+        "output_dir": "${arms_root}/two_body/train_s44",
+        "args": {
+          "arm": "two_body",
+          "phases": "fdm,idm",
+          "phase_reward_weights": "{\"fdm\":[[\"idp\",1.0]],\"idm\":[[\"fdp\",1.0]]}",
+          "retention_policy": "final_only",
+          "num_iterations": 3,
+          "steps_per_phase": 75,
+          "per_device_batch_size": 1,
+          "num_generations": 4,
+          "chunk_size": 1,
+          "learning_rate": 1e-06,
+          "beta": 0.04,
+          "gen_len": 2,
+          "gradient_checkpointing": true,
+          "max_completion_length": 128,
+          "our_temperature": 0.75,
+          "our_top_p": 0.96,
+          "our_top_k": 4096,
+          "seed": 44,
+          "resume_from_checkpoint": false
+        }
+      },
+      {
+        "name": "eval_two_body_fdm_copy_s44",
+        "type": "eval",
+        "task": "fdm",
+        "mode": "fdm_rollout",
+        "model_path": {
+          "source": "three_body",
+          "name": "train_two_body_s44",
+          "phase": "fdm"
+        },
+        "data_path": "${dataset_root}/tokenized/trajectory_fdm/val/hf_dataset",
+        "output": "${arms_root}/two_body/evaluations/two_body_fdm_copy_s44.json",
+        "plan_mode": "copy"
+      }
+    ]
+  ]
+}

@@ -129,10 +129,10 @@
       "status": "running",
       "gpu": 3,
       "phase": "idm",
-      "iteration": 2,
+      "iteration": 0,
       "phase_step": 19,
       "phase_steps": 50,
-      "completed_optimizer_steps": 369,
+      "completed_optimizer_steps": 69,
       "planned_optimizer_steps": 450,
       "returncode": null
     }
@@ -142,9 +142,9 @@
     "completed_jobs": 7,
     "active_jobs": 2,
     "queued_jobs": 0,
-    "completed_optimizer_steps": 3941,
+    "completed_optimizer_steps": 3641,
     "planned_optimizer_steps": 4050,
-    "completed_fraction": 0.9730864197530864
+    "completed_fraction": 0.8990123456790123
   },
   "resources": {
     "error_lines_in_running_training_logs": 0,
@@ -162,11 +162,12 @@
     "gpu_memory_note": "nvidia-smi reports zero memory used on GPUs 0,1,2,4,5,6 after seven jobs finished; GPU3 and GPU7 host the two running jobs (total 81559 MiB per H100)",
     "running_jobs": [
       "full@43 (GPU7; PAM iter2 step 22/50; total 422/450)",
-      "full@44 (GPU3; IDM iter2 step 19/50; total 369/450)"
+      "full@44 (GPU3; IDM Iteration 1/3 (iteration index 0), step 19/50; total 69/450)"
     ]
   },
   "monitoring": {
     "validation_results": null,
     "training_telemetry_note": "Seven jobs have completed all 450 optimizer steps with returncode 0. The remaining two full-arm jobs are active. No validation evaluation is running. Earlier phase-level telemetry diagnostics are recorded in the 2026-12-29T01:21Z snapshot; training completion is not evaluation and supports no positive claim."
-  }
+  },
+  "correction_note": "Corrected 2026-12-29 after reviewing the full@44 log: at 08:00Z the log iteration index was 0 (Iteration 1/3), IDM phase step 19/50, completed_optimizer_steps 69/450, not iteration index 2 / 369. Totals corrected from 3941 to 3641/4050. Original file sha256 0b73fd766b7792793d0485761b42898675d14a0561c5827ecd0660cf00d21e37; superseded for current status by the 11:47Z snapshot."
 }

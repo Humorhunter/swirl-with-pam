@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import importlib.util
 import os
 import re
 import shutil
@@ -22,6 +24,7 @@ KNOWN_STAGE_TYPES = {
     "train_pam",
     "train_three_body",
     "eval",
+    "compare_arms",
     "aggregate",
 }
 STAGE_SCRIPTS = {
@@ -35,6 +38,7 @@ STAGE_SCRIPTS = {
     "train_pam": ["src/grpo_pam/train_grpo.py"],
     "train_three_body": ["src/grpo/three_body_train.py"],
     "eval": ["scripts/evaluate_trajectory.py"],
+    "compare_arms": ["scripts/compare_arms.py"],
     "aggregate": ["scripts/aggregate_eval.py"],
 }
 CHECKPOINT_KEYS = {
@@ -53,6 +57,8 @@ DATA_PATH_KEYS = {
     "eval_dataset_path",
     "dataset_paths",
     "tokenizer_path",
+    "raw_dataset_root",
+    "tokenized_root",
 }
 
 
@@ -125,6 +131,13 @@ def _data_paths(
     stage_type = str(spec.get("type", ""))
     if stage_type in {"audit_data", "build_trajectory", "build_sft"}:
         paths.append(("dataset_root", _abs_path(repo_root, defaults.get("dataset_root", ""))))
+    if stage_type in {"audit_data", "build_trajectory"} and defaults.get("raw_dataset_root"):
+        paths.append(
+            (
+                "raw_dataset_root",
+                _abs_path(repo_root, defaults.get("raw_dataset_root", "")),
+            )
+        )
     for key in sorted(DATA_PATH_KEYS):
         if key in spec and spec[key] is not None:
             for value in _path_values(spec[key]):
@@ -134,6 +147,121 @@ def _data_paths(
             if spec.get(key) is not None:
                 paths.append((key, _abs_path(repo_root, spec[key])))
     return paths
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _check_assets(
+    config: Mapping[str, Any],
+    repo_root: Path,
+) -> Dict[str, Any]:
+    """Check optional paper assets when a config declares an ``assets`` block."""
+    assets = config.get("assets")
+    if not isinstance(assets, Mapping):
+        return {"enabled": False, "ok": True, "errors": [], "checks": {}}
+    errors: List[str] = []
+    checks: Dict[str, Any] = {}
+
+    def abs_path(value: str | Path) -> Path:
+        return Path(_abs_path(repo_root, value))
+
+    for key in ("vq_vae_config_path", "vq_vae_checkpoint_path", "lpips_checkpoint"):
+        value = assets.get(key)
+        if not value:
+            continue
+        path = abs_path(value)
+        exists = path.is_file()
+        checks[key] = {"path": str(path), "exists": exists}
+        if not exists:
+            errors.append(f"asset {key} does not exist: {path}")
+        expected = assets.get(f"{key}_sha256")
+        if exists and expected:
+            actual = _sha256(path)
+            checks[key]["sha256"] = actual
+            checks[key]["sha256_ok"] = actual == expected
+            if actual != expected:
+                errors.append(
+                    f"asset {key} sha256 mismatch: expected {expected}, got {actual}"
+                )
+
+    if assets.get("require_vq_import"):
+        for module in ("torch", "yaml", "transformers"):
+            present = importlib.util.find_spec(module) is not None
+            checks[f"module:{module}"] = {"present": present}
+            if not present:
+                errors.append(f"required VQ module not importable: {module}")
+        vq_module = repo_root / "src" / "domino" / "vqgan.py"
+        checks["module:local_vq"] = {"present": vq_module.is_file()}
+        if not vq_module.is_file():
+            errors.append(f"missing local VQ module: {vq_module}")
+
+    if assets.get("require_lpips"):
+        present = importlib.util.find_spec("lpips") is not None
+        checks["module:lpips"] = {"present": present}
+        if not present:
+            errors.append("required LPIPS package is not importable in this interpreter")
+        checkpoint = assets.get("lpips_checkpoint")
+        if not checkpoint:
+            errors.append("assets.lpips_checkpoint is required when require_lpips is set")
+        else:
+            path = abs_path(checkpoint)
+            if not path.is_file():
+                errors.append(f"LPIPS checkpoint does not exist: {path}")
+
+    if assets.get("check_disk", False):
+        target = abs_path(str(assets.get("disk_path") or (config.get("defaults") or {}).get("output_root") or "."))
+        probe = target
+        while not probe.exists() and probe != probe.parent:
+            probe = probe.parent
+        free = shutil.disk_usage(probe).free
+        checks["disk"] = {
+            "path": str(probe),
+            "free_bytes": free,
+            "free_gib": round(free / 1024 ** 3, 2),
+        }
+        minimum = int(float(assets.get("min_free_gib", 20)) * 1024 ** 3)
+        if free < minimum:
+            errors.append(
+                f"disk headroom too small at {probe}: {free / 1024 ** 3:.2f} GiB "
+                f"< {assets.get('min_free_gib', 20)} GiB"
+            )
+
+    if assets.get("check_gpu", False):
+        try:
+            import torch
+
+            count = torch.cuda.device_count() if torch.cuda.is_available() else 0
+            devices = []
+            for index in range(count):
+                free, total = torch.cuda.mem_get_info(index)
+                devices.append(
+                    {
+                        "index": index,
+                        "free_bytes": int(free),
+                        "total_bytes": int(total),
+                        "free_gib": round(free / 1024 ** 3, 2),
+                    }
+                )
+            checks["gpu"] = {"count": count, "devices": devices}
+            minimum = float(assets.get("min_free_gpu_gib", 0))
+            if count == 0 and minimum > 0:
+                errors.append("no CUDA device visible for a GPU-required run")
+            elif minimum > 0 and max((d["free_gib"] for d in devices), default=0) < minimum:
+                errors.append(
+                    f"no GPU has >= {minimum} GiB free; see checks.gpu.devices"
+                )
+        except Exception as exc:
+            checks["gpu"] = {"error": f"{type(exc).__name__}: {exc}"}
+            if float(assets.get("min_free_gpu_gib", 0)) > 0:
+                errors.append(f"GPU probe failed: {exc}")
+
+    return {"enabled": True, "ok": not errors, "errors": errors, "checks": checks}
 
 
 def preflight_pipeline(
@@ -225,6 +353,92 @@ def preflight_pipeline(
                         f"{stage_key}.{key} requires phase fdm/idm/pam"
                     )
 
+            if stage_type == "sft":
+                raw_gpus = spec.get(
+                    "deepspeed_gpus", defaults.get("sft_deepspeed_gpus")
+                )
+                if raw_gpus not in (None, "", 0, "0", False):
+                    try:
+                        gpus = int(raw_gpus)
+                    except (TypeError, ValueError):
+                        stage_errors.append(
+                            f"{stage_key}: invalid deepspeed_gpus {raw_gpus!r}"
+                        )
+                        gpus = 0
+                    if gpus < 1 and not any(
+                        "invalid deepspeed_gpus" in item for item in stage_errors
+                    ):
+                        stage_errors.append(
+                            f"{stage_key}: deepspeed_gpus must be >= 1, got {gpus}"
+                        )
+                    if gpus > 0:
+                        raw_config = spec.get(
+                            "deepspeed_config",
+                            defaults.get("sft_deepspeed_config"),
+                        )
+                        if not raw_config:
+                            stage_errors.append(
+                                f"{stage_key}: deepspeed_gpus requires deepspeed_config"
+                            )
+                        elif check_paths:
+                            ds_config_path = _abs_path(root, raw_config)
+                            if not Path(ds_config_path).is_file():
+                                stage_errors.append(
+                                    f"{stage_key}.deepspeed_config path does not exist: "
+                                    f"{ds_config_path}"
+                                )
+                        args = spec.get("args") or {}
+                        if "deepspeed_config" in args:
+                            stage_errors.append(
+                                f"{stage_key}: args.deepspeed_config is not allowed; "
+                                "use top-level deepspeed_config"
+                            )
+                        try:
+                            global_accum = int(args.get("gradient_accumulation", 8))
+                        except (TypeError, ValueError):
+                            global_accum = 0
+                        if (
+                            global_accum < gpus
+                            or global_accum % gpus != 0
+                        ):
+                            stage_errors.append(
+                                f"{stage_key}: gradient_accumulation={global_accum} "
+                                f"must be a positive multiple of deepspeed_gpus={gpus}"
+                            )
+
+            if stage_type == "compare_arms":
+                arms = spec.get("arms") or []
+                if not arms:
+                    stage_errors.append(f"{stage_key} compare_arms requires arms")
+                for arm_index, arm in enumerate(arms):
+                    if not isinstance(arm, Mapping):
+                        stage_errors.append(
+                            f"{stage_key}.arms[{arm_index}] must be an object"
+                        )
+                        continue
+                    if not str(arm.get("name", "")).strip():
+                        stage_errors.append(
+                            f"{stage_key}.arms[{arm_index}] is missing name"
+                        )
+                    source = arm.get("source")
+                    if source is None:
+                        if check_paths and arm.get("path") is not None:
+                            arm_path = _abs_path(root, arm["path"])
+                            if not Path(arm_path).is_file():
+                                stage_errors.append(
+                                    f"{stage_key}.arms[{arm_index}] file does not exist: {arm_path}"
+                                )
+                        continue
+                    target_key = f"r{round_index}_{source}"
+                    if target_key not in keys:
+                        stage_errors.append(
+                            f"{stage_key}.arms[{arm_index}] references unknown eval stage {target_key}"
+                        )
+                    elif str(keys[target_key][1].get("type", "")) != "eval":
+                        stage_errors.append(
+                            f"{stage_key}.arms[{arm_index}] source {target_key} is not an eval stage"
+                        )
+
             if stage_type == "aggregate":
                 for input_spec in spec.get("inputs") or []:
                     if isinstance(input_spec, str) and not any(
@@ -249,10 +463,23 @@ def preflight_pipeline(
                 for key, path in _data_paths(root, defaults, spec) + _checkpoint_paths(
                     root, defaults, spec
                 ):
-                    if not Path(path).exists():
-                        stage_errors.append(
-                            f"{stage_key}.{key} path does not exist: {path}"
-                        )
+                    if Path(path).exists():
+                        continue
+                    if (
+                        stage_type in {"build_trajectory", "build_sft"}
+                        and key == "dataset_root"
+                    ):
+                        parent = Path(path).parent
+                        while not parent.exists() and parent != parent.parent:
+                            parent = parent.parent
+                        if not os.access(parent, os.W_OK):
+                            stage_errors.append(
+                                f"{stage_key}.{key} output parent is not writable: {parent}"
+                            )
+                        continue
+                    stage_errors.append(
+                        f"{stage_key}.{key} path does not exist: {path}"
+                    )
 
             for message in stage_errors:
                 errors.append(message)
@@ -266,10 +493,16 @@ def preflight_pipeline(
                 }
             )
 
+    asset_report = {"enabled": False, "ok": True, "errors": [], "checks": {}}
+    if check_paths:
+        asset_report = _check_assets(config, root)
+        errors.extend(asset_report["errors"])
+
     return {
         "ready": not errors,
         "errors": errors,
         "warnings": warnings,
         "stage_count": len(stage_report),
         "stages": stage_report,
+        "assets": asset_report,
     }

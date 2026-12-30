@@ -40,6 +40,11 @@ COMMON_FIELDS = (
     "num_future_frames",
     "source_image_ids",
     "target_image_ids",
+    "transition_ids",
+    "past_frame_indices",
+    "future_frame_indices",
+    "past_frame_paths",
+    "future_frame_paths",
 )
 
 
@@ -432,6 +437,7 @@ def _validate_tokenized_sample(
     frame_token_length: int,
     eoi_id: Optional[int],
     eos_id: Optional[int],
+    raw_dataset_root: Optional[Path] = None,
 ) -> Tuple[List[str], List[str]]:
     errors: List[str] = []
     missing = [field for field in _task_required_fields(task) if field not in sample]
@@ -466,6 +472,39 @@ def _validate_tokenized_sample(
         errors.append("frame_count_mismatch")
     if any(len(frame) != frame_token_length for frame in frames):
         errors.append("frame_token_length_mismatch")
+
+    transition_ids = _to_list(sample.get("transition_ids"))
+    if len(transition_ids) != context_len + gen_len or any(
+        not str(item) for item in transition_ids
+    ):
+        errors.append("transition_ids_mismatch")
+    elif len(set(map(str, transition_ids))) != len(transition_ids):
+        errors.append("duplicate_transition_ids")
+
+    past_indices = [int(x) for x in _to_list(sample.get("past_frame_indices"))]
+    future_indices = [int(x) for x in _to_list(sample.get("future_frame_indices"))]
+    if len(past_indices) != context_len + 1:
+        errors.append("past_frame_indices_mismatch")
+    if len(future_indices) != gen_len:
+        errors.append("future_frame_indices_mismatch")
+    all_indices = past_indices + future_indices
+    if len(all_indices) == len(frames):
+        if len(set(all_indices)) != len(all_indices):
+            errors.append("duplicate_frame_indices")
+        if any(b <= a for a, b in zip(all_indices, all_indices[1:])):
+            errors.append("non_increasing_frame_indices")
+
+    past_paths = [str(x) for x in _to_list(sample.get("past_frame_paths"))]
+    future_paths = [str(x) for x in _to_list(sample.get("future_frame_paths"))]
+    if len(past_paths) != context_len + 1 or any(not x for x in past_paths):
+        errors.append("past_frame_paths_mismatch")
+    if len(future_paths) != gen_len or any(not x for x in future_paths):
+        errors.append("future_frame_paths_mismatch")
+    if raw_dataset_root is not None:
+        for relative in past_paths + future_paths:
+            if not (Path(raw_dataset_root) / relative).is_file():
+                errors.append("missing_frame_path")
+                break
     num_past_frames = int(sample.get("num_past_frames", context_len + 1))
     if len(frames) > num_past_frames:
         future_frames = frames[num_past_frames:]
@@ -501,14 +540,23 @@ def audit_tokenized_datasets(
     include_sft: bool = True,
     max_samples_per_dataset: Optional[int] = None,
     require_splits: Sequence[str] = ("train", "val"),
+    tokenized_root: Optional[str | Path] = None,
+    raw_dataset_root: Optional[str | Path] = None,
 ) -> Dict[str, Any]:
     root = Path(dataset_root)
-    tokenized_root = root / "tokenized" if root.name != "tokenized" else root
+    if tokenized_root is None:
+        tokenized_root = root / "tokenized" if root.name != "tokenized" else root
+    else:
+        tokenized_root = Path(tokenized_root)
+    raw_root = Path(raw_dataset_root) if raw_dataset_root is not None else None
     scan_splits = list(splits or CANONICAL_SPLITS)
     report: Dict[str, Any] = {
         "kind": "tokenized_data_audit",
         "root": str(tokenized_root),
         "params": {
+            "dataset_root": str(root),
+            "tokenized_root": str(tokenized_root),
+            "raw_dataset_root": str(raw_root) if raw_root is not None else None,
             "context_len": context_len,
             "gen_len": gen_len,
             "frame_token_length": frame_token_length,
@@ -569,6 +617,7 @@ def audit_tokenized_datasets(
                     frame_token_length=frame_token_length,
                     eoi_id=eoi_id,
                     eos_id=eos_id,
+                    raw_dataset_root=raw_root,
                 )
                 for error in errors:
                     info["field_errors"][error] = info["field_errors"].get(error, 0) + 1
@@ -708,7 +757,7 @@ def audit_tokenized_datasets(
                                 for a, b in zip(input_ids[first_valid:], labels[first_valid:])
                             ):
                                 errors.append("target_input_mismatch")
-                            if any(int(value) != -100 for value in labels[first_valid + 1 :]):
+                            if any(int(value) == -100 for value in labels[first_valid + 1 :]):
                                 errors.append("unexpected_negative_label")
                             if any(int(value) == -100 for value in labels[first_valid:]):
                                 errors.append("gap_in_target_labels")

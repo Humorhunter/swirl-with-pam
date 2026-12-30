@@ -50,6 +50,29 @@ def sha256_file(path: str | Path) -> str:
     return digest.hexdigest()
 
 
+def ensure_writable_output_root(path: str | Path) -> Path:
+    """Validate that an output root is writable without touching shared data."""
+    target = Path(path).expanduser().resolve()
+    if target.exists():
+        if not target.is_dir():
+            raise NotADirectoryError(f"output root is not a directory: {target}")
+        mode = target.stat().st_mode
+        if (mode & 0o222) == 0 or not os.access(target, os.W_OK):
+            raise PermissionError(f"output root is not writable: {target}")
+        return target
+    parent = target.parent
+    while not parent.exists():
+        if parent == parent.parent:
+            break
+        parent = parent.parent
+    mode = parent.stat().st_mode
+    if (mode & 0o222) == 0 or not os.access(parent, os.W_OK):
+        raise PermissionError(
+            f"parent of output root is not writable: {parent} (for {target})"
+        )
+    return target
+
+
 def expand_env(
     value: Any,
     environ: Optional[Mapping[str, str]] = None,

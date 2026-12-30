@@ -1,0 +1,208 @@
+{
+  "snapshot_utc": "2026-12-30T02:15:43Z",
+  "protocol": "docs/PAPER/G4_THREE_BODY_V3_PROTOCOL.json",
+  "protocol_revision": 2,
+  "protocol_frozen_at_utc": "2026-12-28T08:22:11Z",
+  "protocol_sha256": "a6ca444fd404c79da38fa95f6b931cf0185745b0e7f5b24fcd5cd1c4dfa1d858",
+  "training_launch_utc": "2026-12-28T08:22:35Z",
+  "source": "remote queue_status.json updated 2026-12-30T02:15:10Z (status success); eval_queue_status.json updated 2026-12-30T02:15:30Z; queue log, nvidia-smi and final s44 checkpoints at 2026-12-30T02:15:43Z",
+  "scope": "status snapshot only; all nine training jobs are complete and the validation-only evaluation queue has started; no validation result or test evaluation exists yet",
+  "evaluation_run": false,
+  "test_splits_locked": [
+    "id_test",
+    "ood_test"
+  ],
+  "jobs": {
+    "two_body@42": {
+      "arm": "two_body",
+      "seed": 42,
+      "status": "completed",
+      "gpu": 0,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T05:32:43.491521Z",
+      "returncode": 0
+    },
+    "two_body@43": {
+      "arm": "two_body",
+      "seed": 43,
+      "status": "completed",
+      "gpu": 1,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T06:05:53.708058Z",
+      "returncode": 0
+    },
+    "two_body@44": {
+      "arm": "two_body",
+      "seed": 44,
+      "status": "completed",
+      "gpu": 2,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T05:56:13.645337Z",
+      "returncode": 0
+    },
+    "no_pam_reward@42": {
+      "arm": "no_pam_reward",
+      "seed": 42,
+      "status": "completed",
+      "gpu": 3,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T02:43:02.359802Z",
+      "returncode": 0
+    },
+    "no_pam_reward@43": {
+      "arm": "no_pam_reward",
+      "seed": 43,
+      "status": "completed",
+      "gpu": 4,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T03:18:42.620211Z",
+      "returncode": 0
+    },
+    "no_pam_reward@44": {
+      "arm": "no_pam_reward",
+      "seed": 44,
+      "status": "completed",
+      "gpu": 5,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T03:45:42.797872Z",
+      "returncode": 0
+    },
+    "full@42": {
+      "arm": "full",
+      "seed": 42,
+      "status": "completed",
+      "gpu": 6,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T07:31:24.241809Z",
+      "returncode": 0
+    },
+    "full@43": {
+      "arm": "full",
+      "seed": 43,
+      "status": "completed",
+      "gpu": 7,
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "finished_at_utc": "2026-12-29T08:53:44.754354Z",
+      "returncode": 0
+    },
+    "full@44": {
+      "arm": "full",
+      "seed": 44,
+      "status": "completed",
+      "gpu": 3,
+      "started_at_utc": "2026-12-29T02:43:02.385748Z",
+      "phase": "completed",
+      "iteration": 3,
+      "phase_step": 150,
+      "phase_steps": 150,
+      "completed_optimizer_steps": 450,
+      "planned_optimizer_steps": 450,
+      "returncode": 0,
+      "finished_at_utc": "2026-12-30T02:15:10.924631Z"
+    }
+  },
+  "totals": {
+    "arm_seed_jobs": 9,
+    "completed_jobs": 9,
+    "active_jobs": 0,
+    "queued_jobs": 0,
+    "completed_optimizer_steps": 4050,
+    "planned_optimizer_steps": 4050,
+    "completed_fraction": 1.0
+  },
+  "resources": {
+    "error_lines_in_training_logs": 0,
+    "oom_events_in_training_logs": 0,
+    "gpu_memory_used_mib_by_gpu": {
+      "0": 2467,
+      "1": 2087,
+      "2": 3509,
+      "3": 2467,
+      "4": 33,
+      "5": 4589,
+      "6": 3389,
+      "7": 4429
+    },
+    "gpu_note": "At 02:15:43Z, one 8-shard validation plan_ranking stage (eval_pam_full_s42) was starting across the GPUs; values are an early-stage snapshot.",
+    "running_training_jobs": []
+  },
+  "validation_queue": {
+    "status": "running_evaluations",
+    "supervisor_pid": 1543757,
+    "remote_script": "/data/swirl-with-pam/tmp/run_g4_v3_eval_queue.py",
+    "script_sha256": "71a1749542173d10775fcf28ba6d29c95f06fac0868fe54e7d34ede4de621b75",
+    "protocol_path_remote": "/data/swirl-with-pam/tmp/G4_THREE_BODY_V3_PROTOCOL.json",
+    "protocol_sha256": "a6ca444fd404c79da38fa95f6b931cf0185745b0e7f5b24fcd5cd1c4dfa1d858",
+    "completed_training_jobs": 9,
+    "expected_training_jobs": 9,
+    "active_training_jobs": [],
+    "missing_checkpoints": [],
+    "expected_eval_jobs": 39,
+    "gate_required_inputs": 21,
+    "gate_status": "pending",
+    "prepared_shards": {
+      "tasks": [
+        "fdm",
+        "idm",
+        "pam"
+      ],
+      "shards_per_task": 8,
+      "samples_per_shard": 396,
+      "samples_per_task": 3168
+    },
+    "status_file": "/data/swirl-with-pam/repo/outputs/paper_pam/g4_v3/eval_queue_status.json",
+    "queue_log": "/data/swirl-with-pam/logs/g4_v3_eval_queue.log",
+    "gate_log": "/data/swirl-with-pam/logs/g4_v3_gate_val.log",
+    "training_ready_at_utc": "2026-12-30T02:15:30.753226Z",
+    "first_eval": "eval_pam_full_s42",
+    "first_eval_started_at_utc": "2026-12-30T02:15:30.758624Z",
+    "eval_job_status_counts": {
+      "running": 1,
+      "pending": 38
+    }
+  },
+  "monitoring": {
+    "validation_results": null,
+    "training_telemetry_note": "All nine training jobs completed 450/450 optimizer steps with returncode 0. Training finished at 2026-12-30T02:15:10Z. The validation-only queue passed its wait gate and started eval_pam_full_s42 at 02:15:30Z; 38 stages remain pending, gate pending, and no validation result exists at this snapshot. Training completion is not evaluation and supports no positive claim."
+  }
+}

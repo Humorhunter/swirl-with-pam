@@ -29,6 +29,18 @@ from experiment_pipeline.tracking import ExperimentTracker, TrackingSettings
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset_root", type=Path, required=True)
+    parser.add_argument(
+        "--raw_dataset_root",
+        type=Path,
+        default=None,
+        help="Raw dataset root; defaults to --dataset_root",
+    )
+    parser.add_argument(
+        "--tokenized_root",
+        type=Path,
+        default=None,
+        help="Tokenized root to audit; defaults to <dataset_root>/tokenized",
+    )
     parser.add_argument("--mode", choices=["raw", "tokenized", "all"], default="all")
     parser.add_argument("--tokenizer_path", type=str, default=None)
     parser.add_argument("--context_len", type=int, default=3)
@@ -67,6 +79,8 @@ def _tokenizer_ids(path: str | None):
 
 def main() -> int:
     args = parse_args()
+    raw_root = args.raw_dataset_root or args.dataset_root
+    tokenized_root = args.tokenized_root or (args.dataset_root / "tokenized")
     if args.no_track:
         os.environ["SWIRL_TRACK_MODE"] = "disabled"
     if args.swanlab_project:
@@ -91,7 +105,7 @@ def main() -> int:
         report: Dict[str, Any]
         if args.mode == "raw":
             report = audit_raw_dataset(
-                args.dataset_root,
+                raw_root,
                 context_len=args.context_len,
                 gen_len=args.gen_len,
                 check_vq_files=args.check_vq_files,
@@ -99,6 +113,9 @@ def main() -> int:
                 frame_token_length=args.frame_token_length,
             )
         elif args.mode == "tokenized":
+            check_raw = args.raw_dataset_root or (
+                args.dataset_root if tokenized_root.name != "tokenized" else None
+            )
             report = audit_tokenized_datasets(
                 args.dataset_root,
                 context_len=args.context_len,
@@ -111,10 +128,12 @@ def main() -> int:
                 include_sft=args.include_sft,
                 max_samples_per_dataset=args.max_samples_per_dataset,
                 require_splits=args.require_splits,
+                tokenized_root=tokenized_root,
+                raw_dataset_root=check_raw,
             )
         else:
             raw_report = audit_raw_dataset(
-                args.dataset_root,
+                raw_root,
                 context_len=args.context_len,
                 gen_len=args.gen_len,
                 check_vq_files=args.check_vq_files,
@@ -133,6 +152,8 @@ def main() -> int:
                 include_sft=args.include_sft,
                 max_samples_per_dataset=args.max_samples_per_dataset,
                 require_splits=args.require_splits,
+                tokenized_root=tokenized_root,
+                raw_dataset_root=raw_root,
             )
             summary = {
                 **{
@@ -147,6 +168,8 @@ def main() -> int:
             report = {
                 "kind": "combined_data_audit",
                 "dataset_root": str(args.dataset_root),
+                "raw_dataset_root": str(raw_root),
+                "tokenized_root": str(tokenized_root),
                 "params": raw_report["params"] | tokenized_report["params"],
                 "raw": raw_report,
                 "tokenized": tokenized_report,

@@ -1,0 +1,178 @@
+{
+  "name": "paper_pam_gate_val",
+  "matrix_version": 1,
+  "defaults": {
+    "dataset_root": "${SWIRL_DATASET_ROOT:-outputs/paper_pam/data/c3n2}",
+    "raw_dataset_root": "${SWIRL_RAW_DATASET_ROOT:-/DATA/DATANAS1/wangh/datasets/PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes}",
+    "model_path": "${SWIRL_MODEL_DIR:-/DATA/DATANAS1/wangh/swirl-with-pam/models/Liquid_V1_7B}",
+    "python": "${SWIRL_PYTHON:-python}",
+    "sft_deepspeed_gpus": "${SWIRL_SFT_GPUS:-8}",
+    "sft_deepspeed_config": "${SWIRL_SFT_DEEPSPEED_CONFIG:-src/grpo/ds_config_zero2.json}",
+    "context_len": 3,
+    "gen_len": 2,
+    "idp_reward_model_path": "${SWIRL_IDP_REWARD_MODEL_DIR:-/DATA/DATANAS1/wangh/swirl-with-pam/models/swirl_official_idm_iter1}",
+    "fdm_reward_model_path": "${SWIRL_FDM_REWARD_MODEL_DIR:-/DATA/DATANAS1/wangh/swirl-with-pam/models/domino_swirl_fdm}",
+    "seed": 42,
+    "generation_seeds": "42,43,44,45",
+    "temperature": 0.75,
+    "top_p": 0.96,
+    "top_k": 4096,
+    "motion_mask_config": "configs/domino_action_free/motion_mask_v1.json",
+    "tracking": {
+      "project": "${SWIRL_TRACK_PROJECT:-swirl-paper-pam}",
+      "mode": "${SWIRL_TRACK_MODE:-disabled}",
+      "group": "${SWIRL_TRACK_GROUP:-paper_pam}",
+      "tags": [
+        "paper",
+        "pam",
+        "three-body"
+      ]
+    },
+    "roles_root": "${SWIRL_ROLES_ROOT:-outputs/paper_pam/roles/c3n2}",
+    "arms_root": "${SWIRL_G4_ARMS_ROOT:-outputs/paper_pam/g4_v3}",
+    "output_root": "${SWIRL_G4_ARMS_ROOT:-outputs/paper_pam/g4_v3}/gates/validation"
+  },
+  "assets": {
+    "vq_vae_config_path": "${SWIRL_VQ_CONFIG:-/DATA/DATANAS1/wangh/swirl-with-pam/vision_tokenizers/chameleon/vqgan.yaml}",
+    "vq_vae_checkpoint_path": "${SWIRL_VQ_CHECKPOINT:-/DATA/DATANAS1/wangh/swirl-with-pam/vision_tokenizers/chameleon/vqgan.ckpt}",
+    "require_vq_import": true,
+    "require_lpips": true,
+    "lpips_checkpoint": "${SWIRL_LPIPS_CHECKPOINT:-outputs/paper_pam/cache/torch/hub/checkpoints/alexnet-owt-7be5be79.pth}",
+    "lpips_checkpoint_sha256": "7be5be791159472b1fbf3c69796f7cb30dca7ad8466c2df70058c37116cdee02",
+    "check_disk": true,
+    "min_free_gib": 20,
+    "check_gpu": false
+  },
+  "rounds": [
+    [
+      {
+        "name": "gate_val",
+        "type": "compare_arms",
+        "arms": [
+          {
+            "name": "pam_full",
+            "seed": 42,
+            "path": "${arms_root}/full/evaluations/pam_full_s42.json"
+          },
+          {
+            "name": "full",
+            "seed": 42,
+            "path": "${arms_root}/full/evaluations/full_s42.json"
+          },
+          {
+            "name": "no_pam_reward",
+            "seed": 42,
+            "path": "${arms_root}/no_pam_reward/evaluations/no_pam_reward_s42.json"
+          },
+          {
+            "name": "full_fdm_pam",
+            "seed": 42,
+            "path": "${arms_root}/full/evaluations/full_fdm_pam_s42.json"
+          },
+          {
+            "name": "full_fdm_copy",
+            "seed": 42,
+            "path": "${arms_root}/full/evaluations/full_fdm_copy_s42.json"
+          },
+          {
+            "name": "no_pam_reward_fdm_pam",
+            "seed": 42,
+            "path": "${arms_root}/no_pam_reward/evaluations/no_pam_reward_fdm_pam_s42.json"
+          },
+          {
+            "name": "two_body_fdm_copy",
+            "seed": 42,
+            "path": "${arms_root}/two_body/evaluations/two_body_fdm_copy_s42.json"
+          },
+          {
+            "name": "pam_full",
+            "seed": 43,
+            "path": "${arms_root}/full/evaluations/pam_full_s43.json"
+          },
+          {
+            "name": "full",
+            "seed": 43,
+            "path": "${arms_root}/full/evaluations/full_s43.json"
+          },
+          {
+            "name": "no_pam_reward",
+            "seed": 43,
+            "path": "${arms_root}/no_pam_reward/evaluations/no_pam_reward_s43.json"
+          },
+          {
+            "name": "full_fdm_pam",
+            "seed": 43,
+            "path": "${arms_root}/full/evaluations/full_fdm_pam_s43.json"
+          },
+          {
+            "name": "full_fdm_copy",
+            "seed": 43,
+            "path": "${arms_root}/full/evaluations/full_fdm_copy_s43.json"
+          },
+          {
+            "name": "no_pam_reward_fdm_pam",
+            "seed": 43,
+            "path": "${arms_root}/no_pam_reward/evaluations/no_pam_reward_fdm_pam_s43.json"
+          },
+          {
+            "name": "two_body_fdm_copy",
+            "seed": 43,
+            "path": "${arms_root}/two_body/evaluations/two_body_fdm_copy_s43.json"
+          },
+          {
+            "name": "pam_full",
+            "seed": 44,
+            "path": "${arms_root}/full/evaluations/pam_full_s44.json"
+          },
+          {
+            "name": "full",
+            "seed": 44,
+            "path": "${arms_root}/full/evaluations/full_s44.json"
+          },
+          {
+            "name": "no_pam_reward",
+            "seed": 44,
+            "path": "${arms_root}/no_pam_reward/evaluations/no_pam_reward_s44.json"
+          },
+          {
+            "name": "full_fdm_pam",
+            "seed": 44,
+            "path": "${arms_root}/full/evaluations/full_fdm_pam_s44.json"
+          },
+          {
+            "name": "full_fdm_copy",
+            "seed": 44,
+            "path": "${arms_root}/full/evaluations/full_fdm_copy_s44.json"
+          },
+          {
+            "name": "no_pam_reward_fdm_pam",
+            "seed": 44,
+            "path": "${arms_root}/no_pam_reward/evaluations/no_pam_reward_fdm_pam_s44.json"
+          },
+          {
+            "name": "two_body_fdm_copy",
+            "seed": 44,
+            "path": "${arms_root}/two_body/evaluations/two_body_fdm_copy_s44.json"
+          }
+        ],
+        "output_dir": "${arms_root}/gates/validation",
+        "args": {
+          "allow_failure": true,
+          "bootstrap_samples": 2000,
+          "seed": 42,
+          "alpha": 0.05,
+          "expected_split": "val",
+          "require_training_seeds": "42,43,44",
+          "h1_arm": "pam_full",
+          "h2_candidate": "full",
+          "h2_control": "no_pam_reward",
+          "h3_candidate": "full_fdm_pam",
+          "h3_control_copy": "full_fdm_copy",
+          "h3_control_no_pam": "no_pam_reward_fdm_pam",
+          "h3_support": "two_body_fdm_copy"
+        }
+      }
+    ]
+  ],
+  "protocol": "g4_three_body_v3"
+}

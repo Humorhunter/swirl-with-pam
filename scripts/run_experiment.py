@@ -304,6 +304,11 @@ def prepare_stage(
     stage_type = str(spec.get("type", ""))
     python = str(ctx.defaults.get("python") or sys.executable)
     dataset_root = _abs_path(ctx.repo_root, ctx.defaults.get("dataset_root", ""))
+    raw_dataset_root = _abs_path(
+        ctx.repo_root,
+        ctx.defaults.get("raw_dataset_root") or ctx.defaults.get("dataset_root", ""),
+    )
+    tokenized_root = _abs_path(ctx.repo_root, f"{dataset_root}/tokenized")
     model_path = _abs_path(ctx.repo_root, ctx.defaults["model_path"])
     tokenizer_path = _abs_path(
         ctx.repo_root, spec.get("tokenizer_path") or model_path
@@ -320,6 +325,10 @@ def prepare_stage(
             "scripts/audit_data.py",
             "--dataset_root",
             dataset_root,
+            "--raw_dataset_root",
+            raw_dataset_root,
+            "--tokenized_root",
+            tokenized_root,
             "--mode",
             str(spec.get("mode", "all")),
             "--tokenizer_path",
@@ -353,6 +362,8 @@ def prepare_stage(
             python,
             "scripts/build_trajectory_data.py",
             "--dataset_root",
+            raw_dataset_root,
+            "--output_root",
             dataset_root,
             "--tokenizer_path",
             tokenizer_path,
@@ -379,6 +390,8 @@ def prepare_stage(
             "scripts/build_sft_data.py",
             "--dataset_root",
             dataset_root,
+            "--output_root",
+            dataset_root,
             "--tokenizer_path",
             tokenizer_path,
             "--splits",
@@ -403,31 +416,105 @@ def prepare_stage(
 
     if stage_type == "sft":
         output_dir = _stage_output_dir(ctx, stage_key, spec)
+        default_sft_name = (
+            f"trajectory_sft_{spec['task']}" if spec.get("task") else "trajectory_sft"
+        )
         data_path = _abs_path(
             ctx.repo_root,
-            spec.get("data_path", f"{dataset_root}/tokenized/trajectory_sft"),
+            spec.get("data_path", f"{dataset_root}/tokenized/{default_sft_name}"),
         )
         checkpoint = resolve_checkpoint(spec.get("model_path", "initial"), ctx)
-        command = [
-            python,
-            "scripts/sft_trajectory.py",
-            "--model_path",
-            checkpoint,
-            "--data_path",
-            data_path,
-            "--output_dir",
-            output_dir,
-            "--run_name",
-            stage_key,
-        ]
-        _append_mapping(command, spec.get("args") or {})
+        train_args = dict(spec.get("args") or {})
+        if "deepspeed_config" in train_args:
+            raise ConfigError(
+                "sft stage must set top-level deepspeed_config, not args.deepspeed_config"
+            )
+        raw_gpus = spec.get(
+            "deepspeed_gpus", ctx.defaults.get("sft_deepspeed_gpus")
+        )
+        deepspeed_gpus = 0
+        if raw_gpus not in (None, "", 0, "0", False):
+            try:
+                deepspeed_gpus = int(raw_gpus)
+            except (TypeError, ValueError) as exc:
+                raise ConfigError(
+                    f"{stage_key}: invalid deepspeed_gpus {raw_gpus!r}"
+                ) from exc
+            if deepspeed_gpus < 1:
+                raise ConfigError(
+                    f"{stage_key}: deepspeed_gpus must be >= 1, got {deepspeed_gpus}"
+                )
+        deepspeed_config = None
+        per_rank_accum = None
+        if deepspeed_gpus:
+            raw_ds_config = spec.get(
+                "deepspeed_config", ctx.defaults.get("sft_deepspeed_config")
+            )
+            if not raw_ds_config:
+                raise ConfigError(
+                    f"{stage_key}: deepspeed_gpus requires deepspeed_config"
+                )
+            deepspeed_config = _abs_path(ctx.repo_root, raw_ds_config)
+            global_accum = int(train_args.get("gradient_accumulation", 8))
+            if global_accum < deepspeed_gpus or global_accum % deepspeed_gpus != 0:
+                raise ConfigError(
+                    f"{stage_key}: global gradient_accumulation={global_accum} "
+                    f"must be a positive multiple of deepspeed_gpus={deepspeed_gpus}"
+                )
+            per_rank_accum = global_accum // deepspeed_gpus
+            train_args["gradient_accumulation"] = per_rank_accum
+            command = [
+                python,
+                "-m",
+                "deepspeed.launcher.runner",
+                "--num_gpus",
+                str(deepspeed_gpus),
+                "scripts/sft_trajectory.py",
+                "--model_path",
+                checkpoint,
+                "--data_path",
+                data_path,
+                "--output_dir",
+                output_dir,
+                "--run_name",
+                stage_key,
+                "--deepspeed_config",
+                deepspeed_config,
+            ]
+        else:
+            command = [
+                python,
+                "scripts/sft_trajectory.py",
+                "--model_path",
+                checkpoint,
+                "--data_path",
+                data_path,
+                "--output_dir",
+                output_dir,
+                "--run_name",
+                stage_key,
+            ]
+        _append_mapping(command, train_args)
         if "seed" in spec and "seed" not in (spec.get("args") or {}):
             command.extend(["--seed", str(spec["seed"])])
+        metadata = (
+            {
+                "deepspeed_gpus": deepspeed_gpus,
+                "deepspeed_config": deepspeed_config,
+                "gradient_accumulation_per_rank": per_rank_accum,
+                "global_effective_batch": int(train_args.get("batch_size", 1))
+                * int(train_args.get("gradient_accumulation", 8))
+                * deepspeed_gpus,
+            }
+            if deepspeed_config
+            else {}
+        )
         return _prepared(
             description="Supervised trajectory fine-tuning",
             command=command,
             env=env,
             artifacts={"checkpoint": str(Path(output_dir) / "final")},
+            metadata=metadata,
         )
 
     if stage_type == "audit_reward":
@@ -456,7 +543,7 @@ def prepare_stage(
             "--max_samples",
             str(spec.get("max_samples", 64)),
             "--batch_size",
-            str(spec.get("batch_size", 8)),
+            str(spec.get("batch_size", 1)),
             "--seed",
             str(spec.get("seed", 42)),
             "--bootstrap",
@@ -607,8 +694,15 @@ def prepare_stage(
         args = dict(spec.get("args") or {})
         _append_mapping(command, args)
         iterations = int(args.get("num_iterations", 1))
+        arm = str(args.get("arm", "full"))
+        phases_by_arm = {
+            "two_body": ("fdm", "idm"),
+            "no_pam_reward": ("fdm", "idm", "pam"),
+            "full": ("fdm", "idm", "pam"),
+        }
+        phases = phases_by_arm.get(arm, ("fdm", "idm", "pam"))
         artifacts = {}
-        for phase in ("fdm", "idm", "pam"):
+        for phase in phases:
             artifacts[f"{phase}_last"] = str(
                 Path(output_dir) / f"{phase}_iter{iterations - 1}" / "final"
             )
@@ -658,12 +752,110 @@ def prepare_stage(
                     resolve_checkpoint(spec["pam_model_path"], ctx),
                 ]
             )
+        if spec.get("plan_mode") is not None:
+            command.extend(["--plan_mode", str(spec["plan_mode"])])
+        if spec.get("plan_variant") is not None:
+            command.extend(["--plan_variant", str(spec["plan_variant"])])
+        if spec.get("plan_bank_path") is not None:
+            command.extend(
+                ["--plan_bank_path", _abs_path(ctx.repo_root, spec["plan_bank_path"])]
+            )
+        for key, flag in (
+            ("generation_seeds", "--generation_seeds"),
+            ("temperature", "--temperature"),
+            ("top_p", "--top_p"),
+            ("top_k", "--top_k"),
+            ("seed", "--seed"),
+            ("motion_mask_config", "--motion_mask_config"),
+        ):
+            value = spec.get(key, ctx.defaults.get(key))
+            if value is not None:
+                command.extend([flag, str(value)])
+        assets = ctx.config.get("assets") or {}
+        vq_config = spec.get("vq_vae_config_path", assets.get("vq_vae_config_path"))
+        vq_checkpoint = spec.get(
+            "vq_vae_checkpoint_path", assets.get("vq_vae_checkpoint_path")
+        )
+        if vq_config and task == "fdm":
+            command.extend(["--vq_vae_config_path", str(vq_config)])
+        if vq_checkpoint and task == "fdm":
+            command.extend(["--vq_vae_checkpoint_path", str(vq_checkpoint)])
+        lpips_checkpoint = spec.get("lpips_checkpoint", assets.get("lpips_checkpoint"))
+        if lpips_checkpoint and task == "fdm":
+            command.extend(["--lpips_checkpoint", str(lpips_checkpoint)])
+        if (
+            task == "fdm"
+            and (spec.get("require_lpips", assets.get("require_lpips")))
+        ):
+            command.append("--require_lpips")
         _append_mapping(command, spec.get("args") or {})
         return _prepared(
             description=f"Evaluate {task.upper()} checkpoint",
             command=command,
             env=env,
             artifacts={"metrics": str(output)},
+        )
+
+    if stage_type == "compare_arms":
+        output_dir = Path(
+            _abs_path(
+                ctx.repo_root,
+                spec.get("output_dir", ctx.output_root / "gates" / stage_key),
+            )
+        )
+        arms = spec.get("arms") or []
+        if not arms:
+            raise ConfigError(f"{stage_key}: compare_arms requires arms")
+        command = [
+            python,
+            "scripts/compare_arms.py",
+            "--output_dir",
+            str(output_dir),
+        ]
+        for index, arm in enumerate(arms):
+            if not isinstance(arm, Mapping):
+                raise ConfigError(f"{stage_key}: arm {index} must be an object")
+            arm_name = str(arm.get("name", "")).strip()
+            if not arm_name:
+                raise ConfigError(f"{stage_key}: arm {index} is missing name")
+            seed = arm.get("seed")
+            label = f"{arm_name}@{seed}" if seed is not None else arm_name
+            if arm.get("path") is not None:
+                arm_path = _abs_path(ctx.repo_root, arm["path"])
+            elif arm.get("source") is not None:
+                source_key, source_stage, _ = _find_stage_spec(
+                    ctx, str(arm["source"]), ctx.round_index
+                )
+                if str(source_stage.get("type", "")) != "eval":
+                    raise ConfigError(
+                        f"{stage_key}: arm {arm_name} source {source_key} is not an eval stage"
+                    )
+                _, arm_output = _prepare_eval_output(
+                    ctx, source_key, source_stage
+                )
+                arm_path = str(arm_output)
+            else:
+                raise ConfigError(
+                    f"{stage_key}: arm {arm_name} requires path or source"
+                )
+            command.extend(["--arm", f"{label}={arm_path}"])
+        for key, value in dict(spec.get("args") or {}).items():
+            flag = f"--{key}"
+            if isinstance(value, bool):
+                if value:
+                    command.append(flag)
+                continue
+            if value is not None:
+                command.extend([flag, str(value)])
+        return _prepared(
+            description="Compute paired arm contrasts and H1-H4 gates",
+            command=command,
+            env=env,
+            artifacts={
+                "gate_json": str(output_dir / "gate_report.json"),
+                "gate_markdown": str(output_dir / "gate_report.md"),
+                "gate_csv": str(output_dir / "gate_summary.csv"),
+            },
         )
 
     if stage_type == "aggregate":
@@ -739,9 +931,20 @@ def _stage_script_paths(
         "train_pam": ["src/grpo_pam/train_grpo.py"],
         "train_three_body": ["src/grpo/three_body_train.py"],
         "eval": ["scripts/evaluate_trajectory.py"],
+        "compare_arms": ["scripts/compare_arms.py"],
         "aggregate": ["scripts/aggregate_eval.py"],
     }
     paths = list(spec.get("code_paths") or scripts_by_type.get(str(spec.get("type", "")), []))
+    if str(spec.get("type", "")) == "sft":
+        raw_ds_config = spec.get(
+            "deepspeed_config", ctx.defaults.get("sft_deepspeed_config")
+        )
+        if raw_ds_config:
+            ds_path = Path(_abs_path(ctx.repo_root, raw_ds_config))
+            try:
+                paths.append(str(ds_path.relative_to(ctx.repo_root)))
+            except ValueError:
+                paths.append(str(ds_path))
     paths.extend(
         [
             "src/experiment_pipeline/common.py",

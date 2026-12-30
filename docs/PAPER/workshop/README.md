@@ -3,8 +3,9 @@
 This directory is a self-contained submission of the PAM manuscript to the **2nd UniWorld
 Workshop at ICLR 2027**, **Short & Position track**. It is a method-and-diagnostic paper with
 completed role-SFT/PAM ranking diagnostics, a reward gate that fails initially/v1/v2 but
-passes under frozen v3 (G2), and in-progress G4 three-body GRPO training (no completed
-outcome), not a claim of a positive PAM or three-body result.
+passes under frozen v3 (G2), completed G4 three-body GRPO training, and a validation-only
+evaluation run that has started with no result yet, not a claim of a positive PAM or
+three-body result.
 
 ## Target venue (checked 2026-12-22)
 
@@ -62,12 +63,13 @@ tectonic -X compile clean.tex --outdir build-clean
    and v1/v2 reward audits failed Gate G2; the fresh frozen v3 schema-valid CE-anchored
    ordinal triplet audit passes all common and nested checks in all three seeds with 256/256
    nested-order wins per seed, so G2 passes under v3. Frozen G4 then launched nine
-   three-body GRPO arm-seed jobs: at the 2026-12-29T08:00Z snapshot seven are
-   training-complete (450/450 steps, return code 0) and two full-arm jobs are active
-   (422/450 and 369/450; 3,941/4,050 total), with no validation evaluation.
+   three-body GRPO arm-seed jobs: by 2026-12-30T02:15:10Z all nine are training-complete
+   (450/450 steps, return code 0; 4,050/4,050 total), and the validation-only queue started
+   at 02:15:30Z, with no validation result yet.
    The paper reports supervised PAM ranking diagnostics, the failed initial/v1/v2 audits, the
-   v3 G2 pass, and this dated near-complete status. No evaluated GRPO/H3 result exists. Any
-   added main-body text must be offset to preserve the 4-page limit.
+   v3 G2 pass, and this dated training-complete / validation-starting status. No evaluated
+   GRPO/H3 result exists. Any added main-body text must be offset to preserve the 4-page
+   limit.
 2. **Verified physical evaluation:** align physical state and RGB time, obtain contact/state
    labels, or add an accepted simulator evaluator. More than 99% of the current mechanism
    labels are unknown, so mechanism accuracy cannot be reported.
@@ -75,7 +77,7 @@ tectonic -X compile clean.tex --outdir build-clean
    three-body, copy/shuffled-plan controls, and C/N sensitivity. C/N data audits exist but
    no grid model training has run.
 4. **Artifact release:** publish code, configs, preprocessing commands, checkpoint access
-   instructions, and a license. Nine role-SFT checkpoints, seven training-complete G4 job
+   instructions, and a license. Nine role-SFT checkpoints, nine training-complete G4 job
    checkpoint sets, and intermediate G4 phase checkpoints exist; no validated outcome exists.
 5. **Presentation polish:** add qualitative rollouts and failure cases, a compute budget, and
    any required disclosure. Add author information only in a non-anonymous version; never

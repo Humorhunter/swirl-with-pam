@@ -9,16 +9,23 @@
 - `refs.bib` — verified bibliography entries used by `main.tex`.
 - `neurips_2026.sty` — vendored official NeurIPS 2026 style.
 - `EVIDENCE_LEDGER.md` — canonical readable evidence and `PENDING` experiments; every numeric
-  claim must trace here. Current entries include E23 (v3 G2 pass) and E24/E25 (dated G4 rev2
-  training-status snapshots at `01:21Z` and `08:00Z` on 2026-12-29).
-- `g4_v3_training_progress_20261229T0121Z.json` and
-  `g4_v3_training_progress_20261229T0800Z.json` — dated machine-readable G4 rev2 status
-  snapshots (queue, per-job phase/step progress, resources, no evaluation).
+  claim must trace here. Current entries include E23 (v3 G2 pass), E24/E25 (G4 rev2 training
+  snapshots at `01:21Z` and corrected `08:00Z` on 2026-12-29), E26 (G4 rev2 status plus
+  armed validation-only queue at `11:47Z`), and E27 (all nine jobs training-complete and
+  validation evaluation started at `2026-12-30T02:15Z`).
+- `g4_v3_training_progress_20261229T0121Z.json`,
+  `g4_v3_training_progress_20261229T0800Z.json` (corrected),
+  `g4_v3_training_progress_20261229T1147Z.json`, and
+  `g4_v3_training_progress_20261230T0215Z.json` — dated machine-readable G4 rev2 status
+  snapshots (queue, per-job phase/step progress, resources/validation queue, start status).
 - `G4_THREE_BODY_V3_PROTOCOL.{json,md}` — frozen G4 revision-2 protocol (`rev1` preserved).
 - `PAPER_OUTLINE.md` — method-first thesis, contributions, section plan, and claims that must
   not be made.
 - `PAPER_DRAFT.md` — readable Markdown mirror of the method-first manuscript.
 - `EXECUTION_PLAN.md` — evidence gates and staged validation plan.
+- `PROJECT_STATUS.md` — current Chinese status overview: E/H/G definitions, PAM/FDM/IDM
+  architecture, completed/pending checklist, FDM control necessity, and ETA
+  (snapshot `2026-12-30T02:53Z`).
 - `RESEARCH_NOTES.md` — venue strategy and related-work notes.
 - `make_paper_figures.py`, `figures/` — current manuscript figures
   (`pam_architecture`, `gate_pipeline`, `diagnostic_gap`).
@@ -26,8 +33,9 @@
 - `../SHARED_IMPORT_20261220.md`, `../shared_snapshot_20261220/` — local provenance and
   readable shared evidence snapshot.
 
-Current paper type: **method and protocol manuscript with near-complete G4 training and no
-completed empirical validation**. Gate G2 passes only under frozen v3; G4 rev2 has launched
-nine three-body GRPO arm-seed jobs, with 7 completed and 2 active at the 2026-12-29T08:00Z
-snapshot and none evaluated (E25). No positive three-body/PAM training claim is made; see
-the gates in `main.tex` Section 5 and `EXECUTION_PLAN.md`.
+Current paper type: **method and protocol manuscript with completed G4 training and running
+validation evaluation, but no completed empirical validation**. Gate G2 passes only under
+frozen v3; all nine G4 rev2 three-body GRPO arm-seed jobs completed training by
+2026-12-30T02:15Z, and the validation-only queue started with gate pending (E27). No
+positive three-body/PAM training claim is made; see the gates in `main.tex` Section 5 and
+`EXECUTION_PLAN.md`.

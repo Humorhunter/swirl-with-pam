@@ -42,9 +42,9 @@ reward audits fail Gate G2. Frozen v1/v2 recovery audits also fail; under a fres
 protocol using schema-valid static JSON controls and a CE-anchored ordinal triplet FDM
 objective, all three seeds pass every common and nested check with 256/256 nested-order
 wins per seed, so Gate G2 passes under v3. A frozen G4 protocol has launched nine
-three-body GRPO arm-seed jobs; at the dated snapshot seven have completed training and two
-remain active, none has been evaluated, physical annotations are unverified, and no
-positive PAM-to-FDM or three-body gain is claimed.
+three-body GRPO arm-seed jobs; all nine have completed training, the validation-only queue
+has started but no validation result exists yet, none has been evaluated, physical
+annotations are unverified, and no positive PAM-to-FDM or three-body gain is claimed.
 \end{abstract}
 
 \section{Introduction}
@@ -77,8 +77,8 @@ Our contributions are:
 \item an honest status: 241 tests pass, nine role-SFT checkpoints, three-seed PAM
   plan-ranking, and a frozen v3 G2 recovery audit that passes all common and nested checks
   in all three seeds exist; a frozen G4 three-body GRPO protocol has launched nine arm-seed
-  jobs (seven completed and two active at the dated snapshot), none has been evaluated, and
-  no positive three-body result is claimed.
+  jobs (all nine training-complete, validation queue started but not yet evaluated), and no
+  positive three-body result is claimed.
 \end{enumerate}
 
 \begin{figure}[t]
@@ -259,9 +259,10 @@ triplet objective) fixes development-only unbounded perturbed-plan CE drift, and
 seeds pass every common and nested check with 256/256 nested-order wins per seed; true-copy
 deltas are $+0.001534/+0.000919/+0.001225$ with all 95\% CI lower bounds above zero. Gate
 G2 passes under v3. The frozen G4 protocol then launched nine three-body GRPO arm-seed jobs
-(3 arms $\times$ seeds 42--44, 450 optimizer steps each); at the 2026-12-29T08:00Z snapshot
-seven jobs have completed all 450 steps and two full-arm jobs are active (422/450 and
-369/450; 3,941/4,050 total), with no reported error/OOM. No validation evaluation exists.
+(3 arms $\times$ seeds 42--44, 450 optimizer steps each); by 2026-12-30T02:15:10Z all nine
+jobs had completed all 450 steps (4,050/4,050 total), with no reported error/OOM. A
+validation-only queue for 39 stages and 21 gate-required artifacts verified the final
+checkpoints and started its first stage at 02:15:30Z; no validation result exists yet.
 IDM seeds 42--44 have 100\% valid formats and teacher NLL 0.1001/0.1004/0.1000, but a
 128-token cap versus 227.68 mean target confounds free-run metrics; no closed-loop or
 locked-test evaluation exists. A
@@ -278,10 +279,10 @@ bound, and GRPO instantiation clarify what the prior contributes and cannot supp
 role-SFT diagnostics show plan ranking separates true plans from matched controls. Initial
 and v1/v2 reward audits failed Gate G2; a fresh frozen v3 protocol with schema-valid
 controls and a CE-anchored ordinal triplet objective passes all common and nested checks in
-all three seeds, so G2 passes under v3. G4 three-body GRPO training is nearly complete
-(seven of nine jobs finished at the dated snapshot), but no arm has been evaluated. We
-report a method-and-diagnostic paper, and physical claims remain blocked by missing verified
-labels.
+all three seeds, so G2 passes under v3. G4 three-body GRPO training is complete (all nine
+jobs finished), but validation-only evaluation has only started and no arm has been
+evaluated. We report a method-and-diagnostic paper, and physical claims remain blocked by
+missing verified labels.
 
 \bibliographystyle{iclr2027_conference}
 \bibliography{refs}

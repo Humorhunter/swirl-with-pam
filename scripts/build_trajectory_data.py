@@ -35,6 +35,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from collections import Counter
@@ -59,6 +60,7 @@ from data.trajectory_prompts import (
     flat_future_image_ids,
 )
 from data.trajectory_windows import Transition, TrajectoryWindow, build_windows
+from experiment_pipeline.common import ensure_writable_output_root
 
 # ------------------------------------------------------------------ #
 # Loading
@@ -133,13 +135,35 @@ def _common_metadata(window: TrajectoryWindow) -> Dict[str, Any]:
         "future_actions": list(window.future_actions),
         "num_past_frames": len(window.past_obs_frames),
         "num_future_frames": len(window.future_obs_frames),
+        "transition_ids": list(window.transition_ids),
+        "past_frame_indices": list(window.past_obs_frames),
+        "future_frame_indices": list(window.future_obs_frames),
     }
+
+
+def _frame_path(run_id: str, frame: int, frame_paths=None) -> str:
+    if frame_paths is not None:
+        key = (run_id, int(frame))
+        if key in frame_paths:
+            return str(frame_paths[key])
+    return f"frames/dominoes/{run_id}/{int(frame):04d}.png"
+
+
+def _file_sha256(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def build_task_samples(
     window: TrajectoryWindow,
     get_vq,
     tokenizer,
+    frame_paths=None,
 ) -> Dict[str, Optional[Dict[str, Any]]]:
     """Build fdm/idm/pam samples for one aligned window."""
     all_frames = list(window.all_obs_frames)
@@ -171,6 +195,14 @@ def build_task_samples(
     common = _common_metadata(window)
     common.update(
         {
+            "past_frame_paths": [
+                _frame_path(window.run_id, frame, frame_paths)
+                for frame in window.past_obs_frames
+            ],
+            "future_frame_paths": [
+                _frame_path(window.run_id, frame, frame_paths)
+                for frame in window.future_obs_frames
+            ],
             "action_ids": list(future_action_ids),
             "future_action_ids": list(future_action_ids),
             "future_action_segments": future_action_segments,
@@ -212,8 +244,13 @@ def build_task_samples(
     return {"trajectory_fdm": fdm, "trajectory_idm": idm, "trajectory_pam": pam}
 
 
-def _save_task(root: Path, task: str, samples: Sequence[Dict[str, Any]]) -> None:
-    out_root = root / "tokenized"
+def _save_task(
+    root: Path,
+    task: str,
+    samples: Sequence[Dict[str, Any]],
+    output_root: Optional[Path] = None,
+) -> None:
+    out_root = (output_root or root) / "tokenized"
     for split in ("train", "val", "id_test", "ood_test"):
         split_samples = [s for s in samples if s["split"] == split]
         if not split_samples:
@@ -243,7 +280,14 @@ def main() -> None:
     parser.add_argument("--context_len", type=int, default=3)
     parser.add_argument("--gen_len", type=int, default=2)
     parser.add_argument("--limit", type=int, default=None, help="Testing: limit runs")
+    parser.add_argument(
+        "--output_root",
+        type=Path,
+        default=None,
+        help="Writable root for tokenized outputs and done markers; raw data is read from --dataset_root",
+    )
     args = parser.parse_args()
+    output_root = ensure_writable_output_root(args.output_root or args.dataset_root)
 
     if args.context_len < 1 or args.gen_len < 1:
         raise ValueError("--context_len and --gen_len must both be >= 1")
@@ -253,6 +297,20 @@ def main() -> None:
 
     actions = _load_actions(args.dataset_root)
     transitions, missing_action = _load_transitions(args.dataset_root, actions)
+    frame_paths: Dict[tuple[str, int], str] = {}
+    transitions_path = args.dataset_root / "transitions" / "count" / "transitions.jsonl"
+    with open(transitions_path, encoding="utf-8") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            run_id = row.get("run_id")
+            if not run_id:
+                continue
+            if row.get("image_from") is not None and row.get("frame_from") is not None:
+                frame_paths[(str(run_id), int(row["frame_from"]))] = str(row["image_from"])
+            if row.get("image_to") is not None and row.get("frame_to") is not None:
+                frame_paths[(str(run_id), int(row["frame_to"]))] = str(row["image_to"])
     if args.limit:
         run_ids = list(dict.fromkeys(t.run_id for t in transitions))[: args.limit]
         allowed = set(run_ids)
@@ -283,7 +341,7 @@ def main() -> None:
 
     for window in windows:
         try:
-            built = build_task_samples(window, get_vq, tokenizer)
+            built = build_task_samples(window, get_vq, tokenizer, frame_paths)
         except (KeyError, FileNotFoundError, ValueError) as exc:
             conversion_skips[str(exc)] += 1
             continue
@@ -295,9 +353,37 @@ def main() -> None:
             samples[task].append(sample)
 
     for task, task_samples in samples.items():
-        _save_task(args.dataset_root, task, task_samples)
+        _save_task(args.dataset_root, task, task_samples, output_root)
 
+    def _sequence_lengths(task: str, task_samples: Sequence[Dict[str, Any]]) -> list[int]:
+        prompt_key = {"trajectory_fdm": "fdp_prompt_ids", "trajectory_idm": "idp_prompt_ids", "trajectory_pam": "pam_prompt_ids"}[task]
+        lengths = []
+        for sample in task_samples:
+            prompt = sample.get(prompt_key) or []
+            if task == "trajectory_fdm":
+                target = sample.get("future_image_ids") or []
+            else:
+                target = sample.get("future_action_ids") or []
+            lengths.append(len(prompt) + len(target) + 1)
+        return lengths
+
+    split_counts = {
+        task: {
+            split: sum(1 for sample in task_samples if sample["split"] == split)
+            for split in ("train", "val", "id_test", "ood_test")
+        }
+        for task, task_samples in samples.items()
+    }
+    max_sequence_lengths = {
+        task: max(_sequence_lengths(task, task_samples), default=0)
+        for task, task_samples in samples.items()
+    }
     done = {
+        "builder_version": "2026-12-22-v1",
+        "raw_dataset_root": str(args.dataset_root.resolve()),
+        "output_root": str(output_root.resolve()),
+        "transitions_sha256": _file_sha256(transitions_path),
+        "actions_sha256": _file_sha256(args.dataset_root / "vq_tokens" / "actions_index.jsonl"),
         "context_len": args.context_len,
         "gen_len": args.gen_len,
         "windows": len(windows),
@@ -307,8 +393,10 @@ def main() -> None:
         "fdm_total": len(samples["trajectory_fdm"]),
         "idm_total": len(samples["trajectory_idm"]),
         "pam_total": len(samples["trajectory_pam"]),
+        "split_counts": split_counts,
+        "max_sequence_lengths": max_sequence_lengths,
     }
-    out_root = args.dataset_root / "tokenized"
+    out_root = output_root / "tokenized"
     out_root.mkdir(parents=True, exist_ok=True)
     with open(out_root / "trajectory.done.json", "w", encoding="utf-8") as f:
         json.dump(done, f, indent=2, ensure_ascii=False)

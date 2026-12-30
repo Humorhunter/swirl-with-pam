@@ -196,11 +196,34 @@ locked. Interim phase telemetry is not a result; occasional zero-variance reward
 (phase-average up to 0.187) and noisy phase-average rewards are monitoring caveats, not a
 basis for mid-run protocol changes or a positive claim.
 
-### 5.4 G4 rev2 status at 2026-12-29T08:00Z
+### 5.4 G4 rev2 status at 2026-12-29T08:00Z (corrected)
 
-Seven of nine G4 jobs have completed all 450 optimizer steps with return code 0 (all three
-`two_body`, all three `no_pam_reward`, and `full@42`); `full@43` (422/450) and `full@44`
-(369/450) remain active on GPU7/GPU3, with 3,941/4,050 optimizer steps logged and no
-reported error/OOM (E25). No validation evaluation has launched and `id_test`/`ood_test`
-remain locked. Training completion is not evaluation; no positive GRPO/three-body claim is
-authorized. Do not adjust G4 mid-run.
+Seven of nine G4 jobs had completed all 450 optimizer steps with return code 0 (all three
+`two_body`, all three `no_pam_reward`, and `full@42`); `full@43` (422/450, GPU7) and
+`full@44` (IDM, Iteration 1/3, 19/50, 69/450, GPU3) were active, with 3,641/4,050 optimizer
+steps logged and no reported error/OOM (E25). The original E25 entry misparsed `full@44` as
+iteration index 2 / 369 total steps; that was corrected in the ledger and snapshot JSON. No
+validation evaluation had launched and `id_test`/`ood_test` remained locked.
+
+### 5.5 G4 rev2 status at 2026-12-29T11:47Z
+
+Eight of nine G4 jobs have completed all 450 optimizer steps with return code 0; `full@43`
+finished at `2026-12-29T08:53:44Z`. `full@44` remains active in its second iteration (FDM,
+12/50; 162/450), with 3,762/4,050 optimizer steps logged and no reported error/OOM (E26).
+A validation-only queue (39 eval stages, 21 gate-required artifacts, 8-way validation shards
+for fdm/idm/pam) is deployed and waiting for `full@44`'s final checkpoints. No validation
+evaluation has launched, H1--H4 remain unresolved, and `id_test`/`ood_test` remain locked.
+Training completion is not evaluation; no positive GRPO/three-body claim is authorized. Do
+not adjust G4 mid-run.
+
+### 5.6 G4 rev2 training complete and validation started (2026-12-30T02:15Z)
+
+All nine G4 jobs completed 450/450 optimizer steps with return code 0 by
+`2026-12-30T02:15:10Z` (4,050/4,050, no reported error/OOM; `full@44` finished at
+02:15:10Z). The validation-only queue verified the final checkpoints, opened its training
+wait gate at `02:15:30Z`, and started `eval_pam_full_s42` (plan ranking) at 02:15:30.758Z;
+at the 02:15:43Z snapshot one stage was running, 38 were pending, and the gate was pending
+(E27). Validation scoring has begun, so the protocol's post-freeze rule now applies: no
+changes to hyperparameters, reward definitions, seeds, role initializations, evaluation
+seeds, `max_new_tokens`, or metrics. No validation result or gate report exists;
+`id_test`/`ood_test` remain locked and no positive GRPO/three-body claim is authorized.

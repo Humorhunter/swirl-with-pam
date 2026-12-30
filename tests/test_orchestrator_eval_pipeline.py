@@ -171,6 +171,48 @@ def test_checkpoint_resolution_supports_initial_stage_and_three_body(tmp_path):
     )
 
 
+def test_three_body_stage_artifacts_follow_arm_phases(tmp_path):
+    module = load_run_experiment()
+    for arm, expected_phases in (
+        ("two_body", ("fdm", "idm")),
+        ("no_pam_reward", ("fdm", "idm", "pam")),
+        ("full", ("fdm", "idm", "pam")),
+    ):
+        config = minimal_config(
+            tmp_path,
+            pipeline=[
+                {
+                    "name": "train",
+                    "type": "train_three_body",
+                    "model_path": "initial",
+                    "args": {"arm": arm, "num_iterations": 2},
+                }
+            ],
+        )
+        config["rounds"] = [config.pop("pipeline")]
+        stage_specs = {
+            f"r{round_index}_{name}": spec
+            for round_index, name, spec in module.iter_stages(config)
+        }
+        ctx = module.PipelineContext(
+            repo_root=Path(ROOT),
+            config=config,
+            defaults=config["defaults"],
+            output_root=tmp_path / "out",
+            round_index=0,
+            stage_specs=stage_specs,
+        )
+        prepared = module.prepare_stage(
+            ctx,
+            "r0_train",
+            stage_specs["r0_train"],
+            tmp_path / "stage",
+        )
+        assert set(prepared["artifacts"]) == {
+            f"{phase}_last" for phase in expected_phases
+        }
+
+
 def test_orchestrator_dry_run_plans_commands_and_checkpoints(tmp_path, capsys):
     module = load_run_experiment()
     config = minimal_config(tmp_path)
@@ -276,17 +318,199 @@ def test_orchestrator_rejects_pam_shared_reward_and_reference(tmp_path):
         module.run_pipeline(config, dry_run=True)
 
 
-def test_repo_template_config_loads_and_dry_runs(capsys):
+def test_repo_template_config_loads_and_dry_runs():
     module = load_run_experiment()
     config = module.load_config(ROOT / "configs" / "experiments" / "paper_pam.json")
     results = module.run_pipeline(config, dry_run=True, quiet=True)
     names = [item["stage"] for item in results]
-    assert "r0_audit_data" in names
-    assert "r0_train_pam" in names
-    assert "r0_train_three_body" in names
-    assert "r0_aggregate_eval" in names
-    out = capsys.readouterr().out
-    assert "pam_iter2/final" in out
+    assert {
+        "r0_build_trajectory",
+        "r0_build_sft",
+        "r0_audit_data",
+        "r0_reward_audit",
+        "r0_sft_fdm_s42",
+        "r0_sft_idm_s43",
+        "r0_sft_pam_s44",
+        "r0_role_eval_pam_s44",
+    } <= set(names)
+    stages = {stage["name"]: stage for stage in config["rounds"][0]}
+    assert stages["reward_audit"]["bootstrap"] == 2000
+    assert config["defaults"]["sft_deepspeed_gpus"] == "8"
+    assert config["defaults"]["sft_deepspeed_config"].endswith(
+        "src/grpo/ds_config_zero2.json"
+    )
+    assert stages["sft_fdm_s42"]["data_path"].endswith("trajectory_sft_fdm")
+    assert stages["sft_pam_s44"]["output_dir"].endswith("sft_pam_s44")
+    assert stages["role_eval_fdm_s42"]["mode"] == "fdm_rollout"
+    assert stages["role_eval_idm_s42"]["mode"] == "action_eval"
+    assert stages["role_eval_pam_s42"]["mode"] == "plan_ranking"
+    assert all(
+        stage.get("mode") not in {"teacher_forced", "pam_rollout"}
+        for stage in config["rounds"][0]
+        if stage["type"] == "eval"
+    )
+
+
+def test_materialized_paper_configs_are_locked_and_dry_run(tmp_path):
+    module = load_run_experiment()
+    spec = importlib.util.spec_from_file_location(
+        "materialize_paper_configs_under_test",
+        ROOT / "scripts" / "materialize_paper_configs.py",
+    )
+    materializer = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(materializer)
+    matrix = json.loads(
+        (ROOT / "configs" / "experiments" / "paper_pam_matrix.json").read_text()
+    )
+    written = materializer.materialize(matrix, tmp_path)
+    checked_in = {path.name: path for path in (ROOT / "configs" / "experiments").glob("paper_pam*.json")}
+    assert len(written) == 9
+    for path in written:
+        assert path.read_text() == checked_in[path.name].read_text()
+        allow_test = path.name == "paper_pam_test.json"
+        config = module.load_config(path)
+        stages = config["rounds"][0]
+        if path.name.startswith("paper_pam_") and path.name.split("_", 2)[-1] in {
+            "two_body.json",
+            "no_pam_reward.json",
+            "full.json",
+        }:
+            train = [stage for stage in stages if stage["type"] == "train_three_body"]
+            assert len(train) == 3
+            for stage in train:
+                arm = stage["args"]["arm"]
+                assert arm == path.name[len("paper_pam_") : -len(".json")]
+                assert json.loads(stage["args"]["phase_reward_weights"]) == matrix["arms"][arm]["phase_rewards"]
+                assert stage["args"]["retention_policy"] == "final_only"
+        results = module.run_pipeline(
+            config, dry_run=True, quiet=True, allow_test=allow_test
+        )
+        assert results
+    gate = module.load_config(
+        ROOT / "configs" / "experiments" / "paper_pam_gate_val.json"
+    )
+    gate_results = module.run_pipeline(gate, dry_run=True, quiet=True)
+    assert gate_results[0]["stage"] == "r0_gate_val"
+    assert gate["rounds"][0][0]["args"]["allow_failure"] is True
+    if str(ROOT / "src") not in sys.path:
+        sys.path.insert(0, str(ROOT / "src"))
+    preflight_module = importlib.import_module("experiment_pipeline.preflight")
+    report = preflight_module.preflight_pipeline(
+        gate, ROOT, allow_test=False, check_paths=False
+    )
+    assert report["ready"] is True
+
+
+def test_sft_stage_deepspeed_launcher_preserves_global_batch(tmp_path):
+    module = load_run_experiment()
+    ds_config = ROOT / "src" / "grpo" / "ds_config_zero2.json"
+    config = minimal_config(
+        tmp_path,
+        pipeline=[
+            {
+                "name": "sft",
+                "type": "sft",
+                "model_path": "initial",
+                "data_path": str(tmp_path / "data"),
+                "output_dir": str(tmp_path / "out" / "sft"),
+                "seed": 42,
+                "args": {
+                    "batch_size": 1,
+                    "gradient_accumulation": 8,
+                    "max_steps": 2,
+                },
+            }
+        ],
+    )
+    config["defaults"]["sft_deepspeed_gpus"] = "8"
+    config["defaults"]["sft_deepspeed_config"] = str(ds_config)
+    config["rounds"] = [config["pipeline"]]
+    spec = config["rounds"][0][0]
+    ctx = module.PipelineContext(
+        repo_root=ROOT,
+        config=config,
+        defaults=config["defaults"],
+        output_root=tmp_path / "out",
+        round_index=0,
+        stage_specs={"r0_sft": spec},
+    )
+    prepared = module.prepare_stage(ctx, "r0_sft", spec, tmp_path / "stage")
+    command = prepared["command"]
+    assert command[:5] == [
+        sys.executable,
+        "-m",
+        "deepspeed.launcher.runner",
+        "--num_gpus",
+        "8",
+    ]
+    assert "scripts/sft_trajectory.py" in command
+    assert command[command.index("--gradient_accumulation") + 1] == "1"
+    assert command[command.index("--deepspeed_config") + 1] == str(ds_config)
+    assert command[command.index("--seed") + 1] == "42"
+    assert prepared["metadata"]["gradient_accumulation_per_rank"] == 1
+    assert prepared["metadata"]["global_effective_batch"] == 8
+
+
+def test_sft_stage_deepspeed_rejects_indivisible_global_batch(tmp_path):
+    module = load_run_experiment()
+    config = minimal_config(
+        tmp_path,
+        pipeline=[
+            {
+                "name": "sft",
+                "type": "sft",
+                "model_path": "initial",
+                "args": {"batch_size": 1, "gradient_accumulation": 6},
+            }
+        ],
+    )
+    config["defaults"]["sft_deepspeed_gpus"] = 8
+    config["defaults"]["sft_deepspeed_config"] = str(
+        ROOT / "src" / "grpo" / "ds_config_zero2.json"
+    )
+    config["rounds"] = [config["pipeline"]]
+    spec = config["rounds"][0][0]
+    ctx = module.PipelineContext(
+        repo_root=ROOT,
+        config=config,
+        defaults=config["defaults"],
+        output_root=tmp_path / "out",
+        round_index=0,
+        stage_specs={"r0_sft": spec},
+    )
+    with pytest.raises(module.ConfigError, match="positive multiple"):
+        module.prepare_stage(ctx, "r0_sft", spec, tmp_path / "stage")
+
+
+def test_sft_stage_without_deepspeed_keeps_per_rank_accumulation(tmp_path):
+    module = load_run_experiment()
+    config = minimal_config(
+        tmp_path,
+        pipeline=[
+            {
+                "name": "sft",
+                "type": "sft",
+                "model_path": "initial",
+                "args": {"batch_size": 1, "gradient_accumulation": 8},
+            }
+        ],
+    )
+    config["rounds"] = [config["pipeline"]]
+    spec = config["rounds"][0][0]
+    ctx = module.PipelineContext(
+        repo_root=ROOT,
+        config=config,
+        defaults=config["defaults"],
+        output_root=tmp_path / "out",
+        round_index=0,
+        stage_specs={"r0_sft": spec},
+    )
+    prepared = module.prepare_stage(ctx, "r0_sft", spec, tmp_path / "stage")
+    command = prepared["command"]
+    assert command[:2] == [sys.executable, "scripts/sft_trajectory.py"]
+    assert command[command.index("--gradient_accumulation") + 1] == "8"
+    assert "--deepspeed_config" not in command
 
 
 def test_aggregate_eval_groups_records_with_cluster_bootstrap(tmp_path, monkeypatch):
@@ -431,3 +655,32 @@ def test_aggregate_aligns_missing_metric_with_correct_clusters(tmp_path):
     groups = module.aggregate_groups([json.loads(path.read_text())], [path], samples=20)
     assert groups[0]["metrics"]["accuracy"]["n"] == 2
     assert groups[0]["metrics"]["accuracy"]["num_clusters"] == 1
+
+
+def test_add_decoded_metrics_subtracts_vq_vocab_offset():
+    from PIL import Image
+
+    module = load_evaluate_trajectory()
+
+    class FakeDecoder:
+        def __init__(self):
+            self.calls = []
+
+        def decode(self, ids):
+            self.calls.append(ids.tolist())
+            return [Image.new("RGB", (4, 4)) for _ in range(len(ids))]
+
+    decoder = FakeDecoder()
+    metrics = {}
+    module._add_decoded_metrics(
+        metrics,
+        decoder,
+        [[256000, 256001]],
+        [[256002, 256003]],
+        "cpu",
+        image_start_idx=256000,
+        motion_cfg={"valid_image_region_xyxy": [0, 0, 4, 4]},
+    )
+    assert decoder.calls == [[[0, 1]], [[2, 3]]]
+    assert metrics["decoded_frames"] == 1
+    assert "psnr" in metrics and "ssim" in metrics

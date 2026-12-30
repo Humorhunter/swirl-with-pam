@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "name": "paper_pam_locked",
+  "primary_grid": {
+    "name": "c3n2",
+    "context_len": 3,
+    "gen_len": 2,
+    "windows": 35116
+  },
+  "sensitivity_grids": [
+    {
+      "name": "c2n2",
+      "context_len": 2,
+      "gen_len": 2,
+      "windows": 43895
+    },
+    {
+      "name": "c1n2",
+      "context_len": 1,
+      "gen_len": 2,
+      "windows": 52674
+    },
+    {
+      "name": "c3n3",
+      "context_len": 3,
+      "gen_len": 3,
+      "windows": 26337
+    }
+  ],
+  "split_counts": {
+    "train": {
+      "runs": 6336,
+      "windows_c3n2": 25344
+    },
+    "val": {
+      "runs": 792,
+      "windows_c3n2": 3168
+    },
+    "id_test": {
+      "runs": 792,
+      "windows_c3n2": 3168
+    },
+    "ood_test": {
+      "runs": 859,
+      "windows_c3n2": 3436
+    }
+  },
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "generation_seeds": "42,43,44,45",
+  "sampling": {
+    "temperature": 0.75,
+    "top_p": 0.96,
+    "top_k": 4096
+  },
+  "bootstrap_samples": 2000,
+  "bootstrap_seed": 42,
+  "sft": {
+    "max_length": 8192,
+    "batch_size": 1,
+    "gradient_accumulation": 8,
+    "effective_batch": 8,
+    "learning_rate": 2e-05,
+    "num_epochs": 1,
+    "max_steps": 3168
+  },
+  "arms": {
+    "two_body": {
+      "steps_per_phase": 75,
+      "num_iterations": 3,
+      "phases": [
+        "fdm",
+        "idm"
+      ],
+      "phase_rewards": {
+        "fdm": [
+          [
+            "idp",
+            1.0
+          ]
+        ],
+        "idm": [
+          [
+            "fdp",
+            1.0
+          ]
+        ]
+      }
+    },
+    "no_pam_reward": {
+      "steps_per_phase": 50,
+      "num_iterations": 3,
+      "phases": [
+        "fdm",
+        "idm",
+        "pam"
+      ],
+      "phase_rewards": {
+        "fdm": [
+          [
+            "idp",
+            1.0
+          ]
+        ],
+        "idm": [
+          [
+            "fdp",
+            1.0
+          ]
+        ],
+        "pam": [
+          [
+            "fdm_action",
+            1.0
+          ],
+          [
+            "idp",
+            0.25
+          ]
+        ]
+      }
+    },
+    "full": {
+      "steps_per_phase": 50,
+      "num_iterations": 3,
+      "phases": [
+        "fdm",
+        "idm",
+        "pam"
+      ],
+      "phase_rewards": {
+        "fdm": [
+          [
+            "idp",
+            1.0
+          ],
+          [
+            "pam",
+            1.0
+          ]
+        ],
+        "idm": [
+          [
+            "fdp",
+            1.0
+          ],
+          [
+            "pam",
+            1.0
+          ]
+        ],
+        "pam": [
+          [
+            "fdm_action",
+            1.0
+          ],
+          [
+            "idp",
+            0.25
+          ]
+        ]
+      }
+    }
+  },
+  "comparison": {
+    "h1_arm": "pam_full",
+    "h2_candidate": "full",
+    "h2_control": "no_pam_reward",
+    "h3_candidate": "full_fdm_pam",
+    "h3_control_copy": "full_fdm_copy",
+    "h3_control_no_pam": "no_pam_reward_fdm_pam",
+    "h3_support": "two_body_fdm_copy",
+    "h4_candidate": "full_fdm_pam_test",
+    "h4_control": "full_fdm_copy_test"
+  },
+  "retention_policy": "final_only"
+}

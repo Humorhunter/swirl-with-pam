@@ -29,6 +29,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections import Counter
 from pathlib import Path
@@ -38,8 +39,11 @@ from datasets import Dataset, load_from_disk
 from transformers import AutoTokenizer
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.append(str(REPO_ROOT))
+for p in (REPO_ROOT, REPO_ROOT / "src"):
+    if str(p) not in sys.path:
+        sys.path.append(str(p))
+
+from experiment_pipeline.common import ensure_writable_output_root
 
 PROMPT_KEYS = {
     "fdm": "fdp_prompt_ids",
@@ -170,7 +174,14 @@ def main() -> None:
         help="Only train/val are allowed by default; do not add tests here.",
     )
     parser.add_argument("--max_samples_per_split", type=int, default=None)
+    parser.add_argument(
+        "--output_root",
+        type=Path,
+        default=None,
+        help="Writable root for SFT outputs and done markers; canonical data are read from --dataset_root",
+    )
     args = parser.parse_args()
+    output_root = ensure_writable_output_root(args.output_root or args.dataset_root)
 
     leaked = set(args.splits) & {"id_test", "ood_test"}
     if leaked:
@@ -181,9 +192,15 @@ def main() -> None:
     tokenizer = AutoTokenizer.from_pretrained(args.tokenizer_path)
     eos_id = tokenizer.eos_token_id
 
-    tokenized_root = args.dataset_root / "tokenized"
+    tokenized_root = output_root / "tokenized"
     skips: Counter = Counter()
     by_split: Dict[str, List[Dict[str, Any]]] = {split: [] for split in args.splits}
+    task_counts: Dict[str, Dict[str, int]] = {
+        task: {split: 0 for split in args.splits} for task in args.tasks
+    }
+    max_sequence_lengths: Dict[str, Dict[str, int]] = {
+        task: {split: 0 for split in args.splits} for task in args.tasks
+    }
 
     for split in args.splits:
         for task in args.tasks:
@@ -197,6 +214,10 @@ def main() -> None:
                 skips,
             )
             by_split[split].extend(records)
+            task_counts[task][split] = len(records)
+            max_sequence_lengths[task][split] = max(
+                (len(record["input_ids"]) for record in records), default=0
+            )
 
             # Save task-specific dataset for task-specific model initialization.
             _save(
@@ -213,7 +234,26 @@ def main() -> None:
             tokenized_root / "trajectory_sft" / split / "hf_dataset",
         )
 
+    done = {
+        "builder_version": "2026-12-22-v1",
+        "source_dataset_root": str(args.dataset_root.resolve()),
+        "output_root": str(output_root.resolve()),
+        "tasks": list(args.tasks),
+        "splits": list(args.splits),
+        "task_counts": task_counts,
+        "combined_counts": {
+            split: len(records) for split, records in by_split.items()
+        },
+        "max_sequence_lengths": max_sequence_lengths,
+        "skips": dict(skips),
+        "max_samples_per_split": args.max_samples_per_split,
+    }
+    tokenized_root.mkdir(parents=True, exist_ok=True)
+    with open(tokenized_root / "sft.done.json", "w", encoding="utf-8") as f:
+        json.dump(done, f, indent=2, ensure_ascii=False)
+
     print(f"\nSFT build skips: {dict(skips)}")
+    print(f"Done marker: {tokenized_root / 'sft.done.json'}")
 
 
 if __name__ == "__main__":

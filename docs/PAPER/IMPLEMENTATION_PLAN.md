@@ -1,14 +1,15 @@
 # Implementation plan: verified PAM and three-body experiments
 
 Status: **partially executed; Gate G2 PASSED under v3 (2026-12-28); G4 rev2 training
-near-complete (2026-12-29)**. Data staging/audits, engineering tests, reward audits, nine
-role-SFT checkpoints, frozen v3 CE-anchored ordinal triplet recovery training/audit (3
-seeds), PAM role diagnostics, and IDM role diagnostics are complete; G4 launched nine
-three-body GRPO arm-seed jobs, with seven training-complete (450/450 steps, return code 0)
-and two active at the 2026-12-29T08:00Z snapshot and no validation evaluation (E24/E25). Last
-updated: 2026-12-29. Sections 1--7 are the original pre-registration/plan; Section 8 records
+complete and validation evaluation started (2026-12-30)**. Data staging/audits,
+engineering tests, reward audits, nine role-SFT checkpoints, frozen v3 CE-anchored ordinal
+triplet recovery training/audit (3 seeds), PAM role diagnostics, and IDM role diagnostics
+are complete; G4 launched nine three-body GRPO arm-seed jobs, all nine completed 450/450
+steps with return code 0 by 2026-12-30T02:15:10Z, and the validation-only queue started its
+first evaluation stage at 02:15:30Z, with no validation result yet (E24/E25/E26/E27). Last
+updated: 2026-12-30. Sections 1--7 are the original pre-registration/plan; Section 8 records
 the implementation status, evidence-limited conclusions, and revised next experiments, and
-E24/E25 record the G4 snapshots.
+E24/E25/E26/E27 record the G4 snapshots.
 
 This plan turns the current code and evidence audit into a pre-registered implementation
 sequence for H1--H4. It follows `docs/PAPER/EXECUTION_PLAN.md` and
@@ -688,7 +689,9 @@ pre-registered frozen G4 rev2 protocol has since launched nine three-body GRPO a
   deltas `+0.001534/+0.000919/+0.001225` with 95% CI lower bounds > 0. Gate summary
   `docs/PAPER/g2_recovery_v3_audit/gate_summary.json`: `passed=true`, 3/3 seeds.
 - **Gate G2 passes under v3**. v1 and v2 remain failed and preserved. Frozen G4 rev2 then
-  launched nine three-body GRPO arm-seed jobs; at the 2026-12-29T08:00Z snapshot seven are
-  training-complete with return code 0 and two full-arm jobs are active (`full@43` 422/450,
-  `full@44` 369/450; 3,941/4,050 total, no reported error/OOM) (E25). No validation,
-  closed-loop, or locked-test evaluation has been executed. Local full suite: `241 passed`.
+  launched nine three-body GRPO arm-seed jobs; all nine are training-complete with return
+  code 0 (4,050/4,050 total, no reported error/OOM) as of 2026-12-30T02:15:10Z (E27). A
+  validation-only queue for 39 stages and 21 gate-required artifacts verified the final
+  checkpoints and started at 02:15:30Z; no validation stage had completed at the 02:15:43Z
+  snapshot, and no validation result, closed-loop, or locked-test evaluation exists. Local
+  full suite: `241 passed`.

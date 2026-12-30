@@ -25,9 +25,18 @@ class LiquidGRPOTrainer(GRPOTrainer):
                  data_collator: Optional[DataCollator] = None,
                  reward_weights: Optional[List[float]] = None,
                  ref_model_provider=None, **kwargs):
+        requested_beta = 0.0
         if "args" in kwargs:
             kwargs["args"].use_vllm = False
+            requested_beta = float(kwargs["args"].beta)
+            # We compute KL with RefModelProvider; keep TRL from loading a
+            # second full reference model onto the GPU.
+            kwargs["args"].beta = 0.0
         super().__init__(processing_class=processing_class, reward_funcs=reward_funcs, **kwargs)
+
+        if "args" in kwargs:
+            kwargs["args"].beta = requested_beta
+            self.beta = requested_beta
 
         if data_collator is not None:
             self.data_collator = data_collator
@@ -48,6 +57,12 @@ class LiquidGRPOTrainer(GRPOTrainer):
         self.logits_processor = LogitsProcessorList([
             LiquidTextTokenLogitsProcessor(image_start_idx=256000)
         ])
+        self._audit_generated_tokens = 0
+        self._audit_generated_sequences = 0
+        self._audit_zero_std_groups = 0
+        self._audit_total_groups = 0
+        self._audit_unique_plan_sum = 0.0
+        self._audit_batches = 0
 
     def get_train_dataloader(self) -> DataLoader:
         """
@@ -70,6 +85,11 @@ class LiquidGRPOTrainer(GRPOTrainer):
         }
 
         return DataLoader(train_dataset, **dataloader_params)
+
+    def _prepare_inputs(
+            self, inputs: Dict[str, Union[torch.Tensor, Any]]
+    ) -> Dict[str, torch.Tensor]:
+        return self._generate_and_score_completions(inputs)
 
     def _generate_and_score_completions(
             self, inputs: Dict[str, Union[torch.Tensor, Any]]
@@ -118,7 +138,7 @@ class LiquidGRPOTrainer(GRPOTrainer):
                 "top_k": self.our_top_k,
                 "pad_token_id": self.processing_class.pad_token_id,
                 "num_return_sequences": current_n,
-                "synced_gpus": True,
+                "synced_gpus": torch.distributed.is_available() and torch.distributed.is_initialized(),
                 "output_logits": True,
                 "return_dict_in_generate": True,
                 "logits_processor": self.logits_processor,
@@ -337,8 +357,25 @@ class LiquidGRPOTrainer(GRPOTrainer):
             self._metrics["train"]["advantage_std"].append(
                 advantages.std().item() if advantages.numel() > 1 else 0.0
             )
+            zero_std_mask = (std_rewards < 1e-6).squeeze(1)
             self._metrics["train"]["zero_std_group_fraction"].append(
                 (std_rewards < 1e-6).float().mean().item()
+            )
+            self._audit_zero_std_groups += int(zero_std_mask.sum().item())
+            self._audit_total_groups += int(std_rewards.shape[0])
+            self._audit_generated_tokens += int(completion_mask.float().sum().item())
+            self._audit_generated_sequences += int(completion_mask.shape[0])
+            if completion_ids.ndim > 1:
+                unique_completions = len(
+                    {tuple(row.tolist()) for row in completion_ids}
+                )
+                unique_fraction = unique_completions / max(1, completion_ids.shape[0])
+            else:
+                unique_fraction = 0.0
+            self._audit_unique_plan_sum += unique_fraction
+            self._audit_batches += 1
+            self._metrics["train"]["completion_unique_fraction"].append(
+                unique_fraction
             )
             self._metrics["train"]["completion_token_length_mean"].append(
                 completion_mask.sum(dim=1).float().mean().item()

@@ -74,3 +74,16 @@ def test_split_frame_tokens_uses_eoi_and_mechanical_fallback():
     assert split_frame_tokens([1, 2, 300, 3, 4, 300], 2, 300) == [[1, 2], [3, 4]]
     assert split_frame_tokens([1, 2, 3, 4], 2, None) == [[1, 2], [3, 4]]
     assert eoi_id_from_tokenizer(CharTokenizer()) == 300
+
+
+def test_fdm_prompt_without_plan_omits_plan_line():
+    tokenizer = CharTokenizer()
+    prompt = build_fdm_prompt(
+        tokenizer,
+        [torch.tensor([1000, 1001]), torch.tensor([1002, 1003])],
+        ["a0"],
+        [],
+    )
+    assert prompt is not None
+    text = tokenizer.decode(prompt.tolist())
+    assert "Future action plan:" not in text

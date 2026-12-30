@@ -10,10 +10,12 @@ fails positive-wording tests; reward-validity G2 passes only under its frozen v3
 checkpoints exist, PAM ranking is complete for three seeds (E15), IDM role evaluations for
 seeds 42--44 are available with a 128-token caveat (E17, E19), and three sensitivity-grid data
 stages pass audits (E16). Under frozen G4 revision-2, nine three-body GRPO arm-seed jobs were
-launched on 2026-12-28; at the 2026-12-29T08:00Z status snapshot seven jobs have completed
-all 450 optimizer steps and two full-arm jobs remain active (3,941/4,050 steps logged), with
-no validation or test evaluation yet (E24, E25). No closed-loop or locked-test experiment is
-reported, and no positive PAM/three-body/physical claim is authorized.
+launched on 2026-12-28; all nine jobs have now completed 450/450 optimizer steps with return
+code 0 (4,050/4,050), and the validation-only evaluation queue started at
+2026-12-30T02:15:30Z (E26, E27). No validation artifact or gate report existed at the start
+snapshot, the evaluation gate is pending, and no validation/closed-loop/locked-test result
+is yet authorized; id/ood test remains locked and no positive PAM/three-body/physical claim
+is made (E24, E25, E26, E27).
 
 Access note (2026-12-19): readable shared reports cover 2026-07-24 through 2026-09-28 and
 readable outputs through 2026-09-26. Several October/November shared directories
@@ -498,23 +500,23 @@ estimates**.
 ## PENDING experiments (must not be reported as results)
 
 - P1. Trained three-body cycle (FDM -> IDM -> PAM) on train; evaluate official val and held-out
-  id/ood test. **Status: G4 revision-2 has 7/9 jobs training-complete and 2 active at the
-  2026-12-29T08:00Z snapshot (E25); no validation evaluation exists, and id/ood test remains
-  locked.**
+  id/ood test. **Status: G4 revision-2 has all 9/9 jobs training-complete (4,050/4,050 steps;
+  E27); the validation-only queue is running evaluations, but no eval stage completed at the
+  2026-12-30T02:15Z start snapshot, no gate report exists, and id/ood test remains locked.**
 - P2. Ablations: FDM only, IDM only, two-body FDM+IDM, three-body without PAM, full three-body,
-  different C/N windows. **Status: G4 revision-2 has completed all three `two_body` and all
-  three `no_pam_reward` seeds plus `full@42`, with `full@43`/`full@44` active at the 08:00Z
-  snapshot (E25); FDM-only/IDM-only and grid model training remain unrun; sensitivity data are
-  staged and audited (E16).**
+  different C/N windows. **Status: G4 revision-2 has completed all nine arm-seed jobs (three
+  `two_body`, three `no_pam_reward`, three `full`; E27) and validation evaluation is running;
+  FDM-only/IDM-only and grid model training remain unrun; sensitivity data are staged and
+  audited (E16).**
 - P3. Multi-seed runs (>=3) with mean and trajectory-level confidence intervals.
   **Status: nine role-SFTs complete (E13); PAM role ranking complete across three seeds
-  (E15); IDM role evaluations 42--44 complete with a 128-token caveat (E17/E19); G4 has 7/9
-  arm-seed jobs training-complete at the 08:00Z snapshot (E25), but no validation evaluation,
-  closed-loop, or validated three-body outcome exists yet.**
+  (E15); IDM role evaluations 42--44 complete with a 128-token caveat (E17/E19); G4 training
+  is complete for all 9/9 arm-seed jobs and validation evaluation is running (E27), but no
+  validation stage, gate, closed-loop, or validated three-body outcome has completed yet.**
 - P4. Reward/KL audit: reward variance, effective optimizer steps, KL/reference separation,
   no self-reward leakage. **Status: Gate G2 passes only under frozen v3 (E23); initial and
   v1/v2 audits remain failed. G4 phase-level KL/gradient telemetry is present but is not
-  validation evidence (E24/E25); no self-reward claim or evaluated outcome exists.**
+  validation evidence (E24/E26/E27); no self-reward claim or evaluated outcome exists.**
 - P5. Closed-loop PAM -> FDM rollout metrics: action exact match, action token accuracy,
   image token accuracy/MSE, optional VQ-decoded PSNR/SSIM, and physical-state analog if
   available. **Status: no result; validation-only closed-loop SFT diagnostics remain
@@ -789,18 +791,24 @@ estimates**.
 - Sources: remote `/data/swirl-with-pam/repo/outputs/paper_pam/g4_v3/queue_status.json`
   (`updated_at` `2026-12-29T07:59:44Z`), `/data/swirl-with-pam/logs/g4_v3_*.log`,
   `ps`/`nvidia-smi` at `2026-12-29T07:59:50Z`, and the local machine-readable snapshot
-  `docs/PAPER/g4_v3_training_progress_20261229T0800Z.json` (sha256
+  `docs/PAPER/g4_v3_training_progress_20261229T0800Z.json` (corrected sha256
+  `db19bba253528f6c4ec54dfd5aec8f63554ff18b34fcaa2ee0363759d1c74a23`; original sha256
   `0b73fd766b7792793d0485761b42898675d14a0561c5827ecd0660cf00d21e37`). Dated status only;
   live training continues, and this is not a validation result.
+- **Correction (2026-12-29):** the original E25 note and JSON misparsed `full@44` as
+  iteration index 2 at 369/450. The log shows that at 08:00Z it was in its first iteration
+  (iteration index 0, Iteration 1/3), IDM phase step 19/50, i.e. 69/450 total. The corrected
+  totals are 3,641/4,050 (89.9%); `full@44`'s progress was not 369/450. The JSON now carries
+  a `correction_note`, and E26 supersedes it for current status.
 - Completed jobs (7/9; all return code 0 and 450/450 optimizer steps):
   - `no_pam_reward@42` finished `2026-12-29T02:43:02Z`; `@43` `03:18:42Z`; `@44` `03:45:42Z`.
   - `two_body@42` finished `05:32:43Z`; `@43` `06:05:53Z`; `@44` `05:56:13Z`.
   - `full@42` finished `07:31:24Z` (GPU6).
 - Active jobs (2/9):
-  - `full@43` on GPU7, in PAM iteration 2 at step 22/50, 422/450 optimizer steps logged.
-  - `full@44` on GPU3, in IDM iteration 2 at step 19/50, 369/450 optimizer steps logged (it
-    started `2026-12-29T02:43:02Z` after a GPU freed).
-  - Total logged: 3,941/4,050 planned optimizer steps (97.3%); no queued jobs remain.
+  - `full@43` on GPU7, in PAM iteration index 2 at step 22/50, 422/450 optimizer steps logged.
+  - `full@44` on GPU3, in IDM iteration index 0 at step 19/50, 69/450 optimizer steps logged
+    (it started `2026-12-29T02:43:02Z` after a GPU freed).
+  - Total logged: 3,641/4,050 planned optimizer steps (89.9%); no queued jobs remain.
     `nvidia-smi` shows 22,369 MiB used on GPU3 and 59,271 MiB on GPU7, with the other six
     GPUs idle; no error lines or OOM events appear in the running logs. No evaluation
     process is running.
@@ -809,3 +817,76 @@ estimates**.
   Training completion of seven jobs is not evaluation. The earlier 01:21Z snapshot (E24)
   records phase-level training telemetry caveats (including occasional zero-variance reward
   groups, phase-average up to 0.187) that remain monitoring observations, not results.
+
+## E26. G4 three-body GRPO status and armed validation-only queue (2026-12-29 11:47 UTC)
+
+- Sources: remote `/data/swirl-with-pam/repo/outputs/paper_pam/g4_v3/queue_status.json`
+  (`updated_at` `2026-12-29T11:47:15Z`), `eval_queue_status.json` (`updated_at`
+  `2026-12-29T11:47:02Z`), `/data/swirl-with-pam/logs/g4_v3_full_s44.log`, `nvidia-smi`,
+  `free`, and `df` at `2026-12-29T11:47:19Z`; local machine-readable snapshot
+  `docs/PAPER/g4_v3_training_progress_20261229T1147Z.json` (sha256
+  `ffa802786ae6583e0f710580db34dd2dc027f722a529caf410212d6df7c12d93`). This is dated
+  training/queue status only, not a validation result.
+- Training status (8/9 complete, 1 active):
+  - All three `two_body` jobs finished `2026-12-29T05:32:43Z`/`06:05:53Z`/`05:56:13Z`, all
+    three `no_pam_reward` jobs finished `02:43:02Z`/`03:18:42Z`/`03:45:42Z`, and `full@42`
+    finished `07:31:24Z`; all returned code 0 at 450/450 optimizer steps.
+  - `full@43` finished `2026-12-29T08:53:44.754354Z` with return code 0 at 450/450 steps.
+  - `full@44` (started `2026-12-29T02:43:02.385748Z`) remains active on GPU3 in its second
+    iteration (Iteration 2/3, log iteration index 1), FDM phase step 12/50, with 162/450
+    optimizer steps logged. Only GPU3 is active (61,551 MiB); the other seven GPUs are idle.
+  - Total logged: 3,762/4,050 planned optimizer steps (92.9%); no error lines, OOM events,
+    or queued jobs. Host memory available 1,826 GiB; `/data` has 12T free.
+- Validation-only queue (deployed and waiting; no evaluation artifact):
+  - Remote script `/data/swirl-with-pam/tmp/run_g4_v3_eval_queue.py`, sha256
+    `71a1749542173d10775fcf28ba6d29c95f06fac0868fe54e7d34ede4de621b75`, matches the local
+    `scripts/run_g4_v3_eval_queue.py`; frozen protocol copy in remote `tmp` matches raw
+    sha256 `a6ca444fd404c79da38fa95f6b931cf0185745b0e7f5b24fcd5cd1c4dfa1d858`.
+  - Supervisor PID `1543757`; `eval_queue_status.json` reports `waiting_for_training`,
+    completed training jobs 8/9, active `full@44`, missing only `full/train_s44/
+    {fdm,idm,pam}_iter2/final` (three final checkpoints), and gate status `pending`.
+  - Preflight passed: 39 validation-only eval stages, 8 shards per stage, 21 gate-required
+    artifacts, 18 supplementary FDM diagnostics. Shards are prebuilt for fdm/idm/pam
+    (8 shards per task, 396 samples per shard, 3,168 samples per task). Queue waits for all
+    nine training jobs before running; it does not modify training, protocol, metrics, or
+    test splits.
+- Scope: no validation stage has run, no H1--H4 result exists, `id_test`/`ood_test` remain
+  locked, and H4 remains blocked pending verified physical labels. Completing eight of nine
+  training jobs is not evaluation and supports no positive claim.
+
+## E27. G4 three-body GRPO training complete; validation-only evaluation started (2026-12-30 02:15 UTC)
+
+- Sources: remote `/data/swirl-with-pam/repo/outputs/paper_pam/g4_v3/queue_status.json`
+  (`updated_at` `2026-12-30T02:15:10Z`), `eval_queue_status.json` (`updated_at`
+  `2026-12-30T02:15:30Z`), `g4_v3_eval_queue.log`, `nvidia-smi`, and final `train_s44`
+  checkpoints at `2026-12-30T02:15:43Z`; local machine-readable snapshot
+  `docs/PAPER/g4_v3_training_progress_20261230T0215Z.json` (sha256
+  `9549b87c4f1cafb26aa36a4a59c86b2a22b5997e317c54095535ef35a02f2d6a`). Dated snapshot only;
+  validation evaluation has just started and no eval result exists yet.
+- Training completion: all nine arm-seed jobs finished all 450/450 optimizer steps with
+  return code 0; `queue_status.json` reports top-level `status=success` and `finished_at`
+  `2026-12-30T02:15:10.924714Z`. `full@44` finished `2026-12-30T02:15:10.924631Z`; final
+  `fdm_iter2/final`, `idm_iter2/final`, and `pam_iter2/final` checkpoints are present.
+  Total logged: 4,050/4,050 optimizer steps (100%); no error or OOM event was reported.
+- Validation queue start: `eval_queue_status.json` reports `status=running_evaluations` and
+  its training wait gate opened at `2026-12-30T02:15:30.753226Z` with 9/9 jobs successful,
+  finalized true, no missing jobs or checkpoints, and no failed jobs. The queue logged
+  `training complete: 9/9 jobs successful; final checkpoints verified` and started the
+  first stage `eval_pam_full_s42` (plan_ranking, full arm, seed 42) at `02:15:30.758624Z`.
+  At the 02:15:43Z snapshot: 1 eval stage running, 38 pending, gate `pending`; an 8-shard
+  plan_ranking stage was starting across the GPUs.
+- Freeze state: validation scoring has begun, so the frozen protocol's post-freeze rule is
+  now in force: no changes to hyperparameters, reward definitions, seeds, role
+  initializations, evaluation seed sets, `max_new_tokens`, or metrics. The 39-stage queue
+  will run all validation-only stages, merge/validate artifacts, then run the 21-input gate
+  (`compare_arms.py`); failed stages may only be retried with identical
+  config/seed/initialization under the protocol's retry rule.
+- Scope: no eval stage had completed and no gate report existed at this snapshot, so there
+  is no H1--H4 result, no validation finding, and no positive PAM/three-body claim.
+  `id_test`/`ood_test` remain locked until all validation evaluations complete and the final
+  freeze manifest is written; H4 remains blocked pending verified physical labels. Training
+  completion is not evaluation.
+- Follow-up (2026-12-30T02:21:41Z): the queue verified the first stage,
+  `eval_pam_full_s42` (plan_ranking, full/PAM seed 42), as `success` with 3,168 records in
+  370.8 s, and started `eval_pam_full_s43`. This is a single-stage artifact, not a result;
+  the gate remains pending and no H1--H4 interpretation is permitted before the gate report.

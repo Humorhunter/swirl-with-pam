@@ -8,10 +8,11 @@ available. Initial and v1/v2 FDM reward audits failed Gate G2, but the fresh fro
 schema-valid, CE-anchored ordinal triplet protocol passes all common and nested checks in
 all three seeds. PAM plan ranking is complete as a supervised diagnostic (E15), while IDM
 role evaluation remains cap-128 truncated. Under the frozen G4 revision-2 protocol, nine
-three-body GRPO arm-seed jobs were launched on 2026-12-28: at the 2026-12-29T08:00Z snapshot
-seven have completed all 450 optimizer steps with return code 0 and two full-arm jobs remain
-active (3,941/4,050 steps logged, no reported error/OOM); no validation evaluation has run,
-and no closed-loop, locked-test, or physical claim is supported (E24/E25).
+three-body GRPO arm-seed jobs were launched on 2026-12-28; all nine completed all 450
+optimizer steps with return code 0 by 2026-12-30T02:15:10Z (4,050/4,050, no reported
+error/OOM). The validation-only queue for 39 stages and 21 gate-required artifacts verified
+the final checkpoints and started its first stage at 02:15:30Z; no validation result exists
+yet, and no closed-loop, locked-test, or physical claim is supported (E24/E26/E27).
 
 ## 0. Freeze rules
 
@@ -116,18 +117,22 @@ and no closed-loop, locked-test, or physical claim is supported (E24/E25).
 
 - Frozen G4 revision-2 (`docs/PAPER/G4_THREE_BODY_V3_PROTOCOL.json`, 2026-12-28T08:22:11Z)
   launched `two_body`, `no_pam_reward`, and `full` across seeds 42--44 with 450 optimizer
-  steps each (nine jobs), after G2 passed under v3. At the 2026-12-29T08:00Z snapshot seven
-  jobs are training-complete (all three `two_body`, all three `no_pam_reward`, and `full@42`,
-  all return code 0) while `full@43` (422/450) and `full@44` (369/450) remain active;
-  3,941/4,050 steps are logged with no reported error/OOM (E25). Do not adjust the protocol
-  mid-run.
+  steps each (nine jobs), after G2 passed under v3. At 2026-12-30T02:15:10Z all nine jobs
+  are training-complete (4,050/4,050, return code 0), with no reported error/OOM (E27). The
+  validation-only queue (39 eval stages; 21 gate-required artifacts) verified all final
+  checkpoints and started `eval_pam_full_s42` at 02:15:30Z; 1 stage was running and 38 were
+  pending at the 02:15:43Z snapshot, gate pending, no validation result. Validation scoring
+  has begun, so the protocol's post-freeze rule now applies: do not change hyperparameters,
+  reward definitions, seeds, role initializations, evaluation seeds, `max_new_tokens`, or
+  metrics. Failed stages may only be retried with identical config/seed/initialization.
 - Still unrun: FDM-only, IDM-only, copy/shuffled-plan model controls, and C/N sensitivity
   training. Sensitivity-grid data are staged and audited (E16), so no C/N robustness claim
   can be made.
 - Three seeds with matched budget, distinct frozen role checkpoints, checkpoint cleanup, and
-  trajectory-cluster intervals are required. Seven jobs have completed training but no
-  validation evaluation exists; do not convert training completion, the reward-gate pass, or
-  interim telemetry into a GRPO/three-body result.
+  trajectory-cluster intervals are required. All nine jobs have completed training and
+  validation evaluation has started, but no validation result exists; do not convert
+  training completion, the reward-gate pass, or interim telemetry into a GRPO/three-body
+  result.
 
 ## 2. Revised execution order
 
@@ -148,13 +153,14 @@ and no closed-loop, locked-test, or physical claim is supported (E24/E25).
 4. **Frozen G2 v3 audit (passed 2026-12-28; E23):** a fresh protocol with schema-valid static
    JSON controls and a CE-anchored ordinal triplet objective passed all common and nested
    checks in all three seeds (256/256 nested-order wins per seed), so **G2 passes under v3**.
-5. **G4 three-body GRPO arms (near-complete; E24/E25):** after G2 passed under v3, the frozen
-   G4 revision-2 protocol launched nine matched-budget jobs (`two_body`, `no_pam_reward`,
-   `full` x seeds 42--44, 450 steps each) at 2026-12-28T08:22:35Z. At the 2026-12-29T08:00Z
-   snapshot seven jobs are complete with return code 0 and `full@43`/`full@44` are active
-   (422/450 and 369/450), with 3,941/4,050 optimizer steps logged and no error/OOM; no
-   validation evaluation has run. H2--H4 remain pending; do not fill a positive three-body
-   table from training completion, the gate pass, or interim telemetry.
+5. **G4 three-body GRPO arms (training complete; validation started; E24/E27):** after G2
+   passed under v3, the frozen G4 revision-2 protocol launched nine matched-budget jobs
+   (`two_body`, `no_pam_reward`, `full` x seeds 42--44, 450 steps each) at
+   2026-12-28T08:22:35Z. By 2026-12-30T02:15:10Z all nine jobs are complete with return code 0
+   (4,050/4,050 optimizer steps, no error/OOM); the validation-only queue verified final
+   checkpoints and started at 02:15:30Z, with gate pending and no validation result yet.
+   H2--H4 remain pending; do not fill a positive three-body table from training completion,
+   the gate pass, or interim telemetry.
 6. C/N sensitivity training remains a lower priority after the primary G2/primary-arm path;
    data audits are ready but are not results.
 
@@ -165,14 +171,16 @@ and no closed-loop, locked-test, or physical claim is supported (E24/E25).
   seeds 42--44 merged cap-128 diagnostics (E17/E19), failed original reward audits
   (E11/E14), and the frozen G2 recovery audits (E20/E21, E22) plus the passing v3 protocol
   and audit (E23; 3/3 seeds pass all common and nested checks).
-- **Missing for full empirical claims:** validation evaluation of the G4 arms (E25 has 7/9
-  jobs training-complete and 2 active at its 08:00Z snapshot); complete FDM role evaluation
+- **Missing for full empirical claims:** completed validation evaluation and gate report for
+  the G4 arms (E27 has all 9/9 training-complete and validation running, with no result at
+  its 02:15Z snapshot); complete FDM role evaluation
   and corrected IDM diagnostics remain unexecuted; evaluated ablations (H2--H4),
   closed-loop PAM-to-FDM outcomes and locked test (H3), verified physical labels (H4), and
   final compute accounting/figures remain missing.
 - **Paper status:** full manuscript and workshop copy report the method, completed
-  diagnostics, failed initial/v1/v2 reward audits, the passing v3 G2 audit, and the dated G4
-  near-complete status snapshot (E24/E25); no positive PAM/three-body claim is made. The
+  diagnostics, failed initial/v1/v2 reward audits, the passing v3 G2 audit, completed G4
+  training, and the starting validation-only evaluation (E24/E27); no positive
+  PAM/three-body claim is made. The
   workshop copy compiled at 6 pages total (4-page main body plus references/appendix) on
   2026-12-29; keep the 4-page main-content limit after edits.
 

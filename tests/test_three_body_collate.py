@@ -43,6 +43,7 @@ def test_idm_collate_requires_and_returns_image_pairs():
 
     batch = collate_fn(examples, DummyTokenizer(), "idm")
 
+    assert [x.tolist() for x in batch["future_action_ids"]] == [[9, 10]]
     assert batch["source_image_ids"][0].tolist() == [100, 101]
     assert batch["target_image_ids"][0].tolist() == [102, 103]
     assert batch["frame_image_ids"][0].tolist() == [[100, 101], [102, 103], [104, 105]]

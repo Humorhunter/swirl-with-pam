@@ -13,12 +13,17 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import torch
 
+from evaluation.trajectory.plan_controls import (
+    BASELINE_VARIANTS,
+    PERTURBATION_VARIANTS,
+    PLAN_VARIANTS,
+    SCORED_PLAN_VARIANTS,
+    invalid_plan_actions,
+    make_variant_plans,
+)
+
 from .common import append_jsonl, atomic_write_json, json_safe, utc_now
 from .metrics import cluster_bootstrap_ci, paired_delta_summary
-
-PLAN_VARIANTS = ("true", "copy", "noop", "shuffled", "perturb_1", "perturb_2")
-BASELINE_VARIANTS = ("copy", "noop", "shuffled")
-PERTURBATION_VARIANTS = ("perturb_1", "perturb_2")
 
 
 def _to_list(value: Any) -> List[Any]:
@@ -31,39 +36,6 @@ def _to_list(value: Any) -> List[Any]:
     if hasattr(value, "tolist"):
         return value.tolist()
     return list(value)
-
-
-def make_variant_plans(
-    sample: Mapping[str, Any],
-    shuffled_future: Sequence[str],
-    *,
-    noop_text: str,
-) -> Dict[str, List[str]]:
-    past = [str(action) for action in _to_list(sample.get("past_actions"))]
-    future = [str(action) for action in _to_list(sample.get("future_actions"))]
-    if not future:
-        raise ValueError(
-            f"sample {sample.get('transition_id')!r} has no future_actions for reward audit"
-        )
-    num_future = len(future)
-    noop_action = str(noop_text)
-    copy_action = past[-1] if past else noop_action
-    shuffled = [str(action) for action in shuffled_future][:num_future]
-    if len(shuffled) < num_future:
-        shuffled.extend(noop_action for _ in range(num_future - len(shuffled)))
-    plans = {
-        "true": future,
-        "copy": [copy_action] * num_future,
-        "noop": [noop_action] * num_future,
-        "shuffled": shuffled,
-    }
-    if num_future >= 2:
-        first_perturbation = list(future)
-        replacement = noop_action if future[0] != noop_action else f"{noop_action} [perturbed]"
-        first_perturbation[0] = replacement
-        plans["perturb_1"] = first_perturbation
-        plans["perturb_2"] = [noop_action] * num_future
-    return plans
 
 
 def encode_plan(tokenizer, actions: Sequence[str]) -> torch.Tensor:
@@ -208,7 +180,25 @@ def run_reward_audit(
     output_dir: str | Path,
     role_audit: Optional[Mapping[str, Any]] = None,
     config: Optional[Mapping[str, Any]] = None,
+    perturbation_mode: str = "legacy",
+    perturbation_replacement: str = "noop",
+    criterion_mode: str = "strict",
+    nested_win_rate_threshold: float = 0.50,
+    nested_chain_win_rate_threshold: float = 0.50,
+    require_schema_valid_actions: bool = False,
 ) -> Dict[str, Any]:
+    if perturbation_mode not in {"legacy", "nested"}:
+        raise ValueError(f"unknown perturbation_mode: {perturbation_mode!r}")
+    if perturbation_replacement not in {"noop", "distractor"}:
+        raise ValueError(
+            f"unknown perturbation_replacement: {perturbation_replacement!r}"
+        )
+    if criterion_mode not in {"strict", "proportional"}:
+        raise ValueError(f"unknown criterion_mode: {criterion_mode!r}")
+    if not 0.0 < float(nested_win_rate_threshold) <= 1.0:
+        raise ValueError("nested_win_rate_threshold must be in (0, 1]")
+    if not 0.0 < float(nested_chain_win_rate_threshold) <= 1.0:
+        raise ValueError("nested_chain_win_rate_threshold must be in (0, 1]")
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     selected = select_audit_samples(records, max_samples=max_samples, seed=seed)
@@ -218,17 +208,29 @@ def run_reward_audit(
     if records_path.exists():
         records_path.unlink()
     plans_per_sample: List[Dict[str, List[str]]] = []
-    variant_available = set(PLAN_VARIANTS)
-    for index, sample in enumerate(selected):
+    variant_available = set(SCORED_PLAN_VARIANTS)
+    for sample in selected:
         future = [str(x) for x in _to_list(sample.get("future_actions"))]
         if len(future) < 2:
             variant_available -= {"perturb_1", "perturb_2"}
-        shuffled_sample = selected[(index + 1) % len(selected)]
-        shuffled_future = _to_list(shuffled_sample.get("future_actions"))
-        plans = make_variant_plans(sample, shuffled_future, noop_text=noop_text)
+        plans = make_variant_plans(
+            sample,
+            plan_bank=selected,
+            noop_text=noop_text,
+            seed=seed,
+            tokenizer=tokenizer,
+            nested_perturbations=(perturbation_mode == "nested"),
+            perturbation_replacement=perturbation_replacement,
+        )
         plans_per_sample.append(plans)
 
-    variants = [variant for variant in PLAN_VARIANTS if variant in variant_available]
+    schema_invalid = [
+        action for plans in plans_per_sample for action in invalid_plan_actions(plans)
+    ]
+
+    variants = [
+        variant for variant in SCORED_PLAN_VARIANTS if variant in variant_available
+    ]
     scores: Dict[str, List[Optional[float]]] = {
         variant: [None] * len(selected) for variant in variants
     }
@@ -320,6 +322,13 @@ def run_reward_audit(
     checks["all_scores_finite"] = bool(all_finite)
     if not all_finite:
         reasons.append("non-finite or missing reward scores")
+    if require_schema_valid_actions:
+        checks["all_plan_actions_schema_valid"] = not schema_invalid
+        if schema_invalid:
+            reasons.append(
+                f"{len(schema_invalid)} plan actions are not schema-valid JSON: "
+                f"{schema_invalid[:2]}"
+            )
     true_stats = variant_summary["true"]
     true_mean = true_stats["mean"]
     for baseline in BASELINE_VARIANTS:
@@ -346,6 +355,15 @@ def run_reward_audit(
         variant in variant_summary for variant in PERTURBATION_VARIANTS
     )
     checks["perturbations_available"] = bool(perturbations_available)
+    nested_ordering: Dict[str, Any] = {
+        "num_paired": 0,
+        "perturb_1_gt_perturb_2_wins": 0,
+        "perturb_1_gt_perturb_2_win_rate": None,
+        "chain_true_gt_perturb_1_gt_perturb_2_wins": 0,
+        "chain_true_gt_perturb_1_gt_perturb_2_win_rate": None,
+        "mean_perturb_1_minus_perturb_2": None,
+        "paired_perturb_1_minus_perturb_2": None,
+    }
     if not perturbations_available:
         reasons.append("need at least two future actions for perturbation levels")
     else:
@@ -368,12 +386,104 @@ def run_reward_audit(
         )
         if not distinct_plans:
             reasons.append("perturbation plans are not distinct from true plan")
-        if not (
-            checks["monotonic_true_gt_perturb_1"]
-            and checks["monotonic_perturb_1_gt_perturb_2"]
-            and checks["monotonic_true_gt_perturb_2"]
-        ):
-            reasons.append("reward does not decrease monotonically across perturbations")
+        paired_indices = [
+            index
+            for index in range(len(selected))
+            if scores["true"][index] is not None
+            and scores["perturb_1"][index] is not None
+            and scores["perturb_2"][index] is not None
+        ]
+        if paired_indices:
+            true_values = [float(scores["true"][i]) for i in paired_indices]
+            p1_values = [float(scores["perturb_1"][i]) for i in paired_indices]
+            p2_values = [float(scores["perturb_2"][i]) for i in paired_indices]
+            paired_labels = [run_ids[i] for i in paired_indices]
+            p1_gt_p2 = [a > b for a, b in zip(p1_values, p2_values)]
+            chain = [
+                t > a > b for t, a, b in zip(true_values, p1_values, p2_values)
+            ]
+            nested_ordering = {
+                "num_paired": len(paired_indices),
+                "perturb_1_gt_perturb_2_wins": sum(p1_gt_p2),
+                "perturb_1_gt_perturb_2_win_rate": sum(p1_gt_p2)
+                / len(paired_indices),
+                "chain_true_gt_perturb_1_gt_perturb_2_wins": sum(chain),
+                "chain_true_gt_perturb_1_gt_perturb_2_win_rate": sum(chain)
+                / len(paired_indices),
+                "mean_perturb_1_minus_perturb_2": sum(
+                    a - b for a, b in zip(p1_values, p2_values)
+                )
+                / len(paired_indices),
+                "paired_perturb_1_minus_perturb_2": paired_delta_summary(
+                    p1_values,
+                    p2_values,
+                    paired_labels,
+                    samples=bootstrap,
+                    seed=seed,
+                ),
+            }
+        if criterion_mode == "proportional":
+            # Relax the brittle all-transition point-order check: require a
+            # majority of paired transitions to respect each nested ordering.
+            checks["monotonic_true_gt_perturb_1"] = bool(
+                true_mean is not None
+                and p1_mean is not None
+                and true_mean > p1_mean
+            )
+            checks["monotonic_true_gt_perturb_2"] = bool(
+                true_mean is not None
+                and p2_mean is not None
+                and true_mean > p2_mean
+            )
+            checks["nested_mean_perturb_1_gt_perturb_2"] = bool(
+                nested_ordering["mean_perturb_1_minus_perturb_2"] is not None
+                and nested_ordering["mean_perturb_1_minus_perturb_2"] > 0.0
+            )
+            checks["nested_p1_gt_p2_win_rate_ge_threshold"] = bool(
+                nested_ordering["perturb_1_gt_perturb_2_win_rate"] is not None
+                and nested_ordering["perturb_1_gt_perturb_2_win_rate"]
+                >= float(nested_win_rate_threshold)
+            )
+            checks["nested_chain_win_rate_ge_threshold"] = bool(
+                nested_ordering[
+                    "chain_true_gt_perturb_1_gt_perturb_2_win_rate"
+                ]
+                is not None
+                and nested_ordering[
+                    "chain_true_gt_perturb_1_gt_perturb_2_win_rate"
+                ]
+                >= float(nested_chain_win_rate_threshold)
+            )
+            checks.pop("monotonic_perturb_1_gt_perturb_2", None)
+            if not checks["monotonic_true_gt_perturb_1"] or not checks[
+                "monotonic_true_gt_perturb_2"
+            ]:
+                reasons.append(
+                    "true-plan mean is not above both nested corrupted plans"
+                )
+            if not checks["nested_mean_perturb_1_gt_perturb_2"]:
+                reasons.append(
+                    "mean perturb_1 - perturb_2 delta is not positive"
+                )
+            if not checks["nested_p1_gt_p2_win_rate_ge_threshold"]:
+                reasons.append(
+                    "perturb_1 > perturb_2 transition win rate below threshold "
+                    f"({nested_win_rate_threshold:.2f})"
+                )
+            if not checks["nested_chain_win_rate_ge_threshold"]:
+                reasons.append(
+                    "true > perturb_1 > perturb_2 chain win rate below threshold "
+                    f"({nested_chain_win_rate_threshold:.2f})"
+                )
+        else:
+            if not (
+                checks["monotonic_true_gt_perturb_1"]
+                and checks["monotonic_perturb_1_gt_perturb_2"]
+                and checks["monotonic_true_gt_perturb_2"]
+            ):
+                reasons.append(
+                    "reward does not decrease monotonically across perturbations"
+                )
     role_result = dict(role_audit) if role_audit is not None else None
     if role_result is not None and not role_result.get("passed", False):
         reasons.append("reward/reference/policy checkpoint separation failed")
@@ -390,6 +500,14 @@ def run_reward_audit(
                 "batch_size": batch_size,
                 "bootstrap": bootstrap,
                 "variance_epsilon": variance_epsilon,
+                "perturbation_mode": perturbation_mode,
+                "perturbation_replacement": perturbation_replacement,
+                "criterion_mode": criterion_mode,
+                "nested_win_rate_threshold": float(nested_win_rate_threshold),
+                "nested_chain_win_rate_threshold": float(
+                    nested_chain_win_rate_threshold
+                ),
+                "require_schema_valid_actions": bool(require_schema_valid_actions),
                 **(dict(config) if config else {}),
             }
         ),
@@ -403,6 +521,8 @@ def run_reward_audit(
         },
         "variants": variant_summary,
         "paired_deltas_true_minus_variant": paired_summary,
+        "nested_ordering": nested_ordering,
+        "schema_invalid_action_count": len(schema_invalid),
         "checks": checks,
         "reward_checks_passed": bool(reward_passed),
         "checkpoint_roles": role_result,
@@ -471,4 +591,7 @@ def audit_metrics(summary: Mapping[str, Any]) -> Dict[str, Any]:
             metrics[f"reward_audit/delta/{variant}/{key}"] = paired.get(key)
     for key, value in (summary.get("checks") or {}).items():
         metrics[f"reward_audit/check/{key}"] = int(bool(value))
+    for key, value in (summary.get("nested_ordering") or {}).items():
+        if isinstance(value, (int, float)):
+            metrics[f"reward_audit/nested/{key}"] = value
     return metrics

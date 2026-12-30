@@ -12,11 +12,19 @@ ThreeBody 三体互推训练调度器。
 """
 
 import gc
+import hashlib
+import json
 import os
+import shutil
 import sys
 from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Optional, List
+
+_PY_BIN = str(Path(sys.executable).parent)
+if _PY_BIN not in os.environ.get("PATH", "").split(os.pathsep):
+    os.environ["PATH"] = _PY_BIN + os.pathsep + os.environ.get("PATH", "")
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, HfArgumentParser
@@ -35,7 +43,7 @@ from grpo.ref_model import RefModelProvider
 from grpo.reward_module import IDPRewardModule
 from grpo.pam_module import PAMRewardModule
 from grpo.fdm_reward import FDMActionRewardModule
-from experiment_pipeline.common import json_safe
+from experiment_pipeline.common import atomic_write_json, json_safe
 from experiment_pipeline.tracking import make_trainer_callback, tracker_from_env
 
 
@@ -72,6 +80,26 @@ class ThreeBodyConfig:
         metadata={"help": "Resume each phase from the latest checkpoint in its output directory"},
     )
     seed: int = field(default=42)
+    arm: str = field(
+        default="full",
+        metadata={"help": "Pre-registered GRPO arm: two_body, no_pam_reward, full"},
+    )
+    phases: Optional[str] = field(
+        default=None,
+        metadata={"help": "Optional locked phase list, e.g. fdm,idm,pam"},
+    )
+    phase_reward_weights: Optional[str] = field(
+        default=None,
+        metadata={"help": "Optional JSON mapping of arm/phase to locked reward weights"},
+    )
+    retention_policy: str = field(
+        default="final_only",
+        metadata={"help": "Checkpoint retention policy; paper configs lock final_only"},
+    )
+    deepspeed_config: Optional[str] = field(
+        default=None,
+        metadata={"help": "Optional DeepSpeed config for GRPO training"},
+    )
 
     # 路径
     fdm_checkpoint: Optional[str] = field(default=None)
@@ -137,6 +165,271 @@ PHASE_TASKS = {
     "idm": "trajectory_idm",
     "pam": "trajectory_pam",
 }
+
+ARM_PHASE_REWARDS = {
+    "two_body": {
+        "fdm": [("idp", 1.0)],
+        "idm": [("fdp", 1.0)],
+    },
+    "no_pam_reward": {
+        "fdm": [("idp", 1.0)],
+        "idm": [("fdp", 1.0)],
+        "pam": [("fdm_action", 1.0), ("idp", 0.25)],
+    },
+    "full": {
+        "fdm": [("idp", 1.0), ("pam", 1.0)],
+        "idm": [("fdp", 1.0), ("pam", 1.0)],
+        "pam": [("fdm_action", 1.0), ("idp", 0.25)],
+    },
+}
+ARM_PHASES = {
+    "two_body": ("fdm", "idm"),
+    "no_pam_reward": ("fdm", "idm", "pam"),
+    "full": ("fdm", "idm", "pam"),
+}
+REWARD_ROLE_PATHS = {
+    "idp": "idm_checkpoint",
+    "fdp": "fdm_checkpoint",
+    "pam": "pam_checkpoint",
+    "fdm_action": "fdm_checkpoint",
+}
+
+
+def arm_phases(arm: str) -> tuple[str, ...]:
+    if arm not in ARM_PHASES:
+        raise ValueError(
+            f"unknown three-body arm {arm!r}; expected one of {sorted(ARM_PHASES)}"
+        )
+    return ARM_PHASES[arm]
+
+
+def validate_locked_protocol(config: ThreeBodyConfig) -> None:
+    phases = list(arm_phases(config.arm))
+    if config.phases is not None:
+        declared = [item.strip() for item in str(config.phases).split(",") if item.strip()]
+        if declared != phases:
+            raise ValueError(
+                f"phase list {declared} does not match locked arm {config.arm} phases {phases}"
+            )
+    if config.phase_reward_weights is not None:
+        declared = json.loads(config.phase_reward_weights)
+        if not isinstance(declared, dict):
+            raise ValueError("phase_reward_weights must be a JSON object")
+        expected = {
+            phase: [[key, float(weight)] for key, weight in specs]
+            for phase, specs in ARM_PHASE_REWARDS[config.arm].items()
+        }
+        normalized = {
+            str(phase): [[str(key), float(weight)] for key, weight in specs]
+            for phase, specs in declared.items()
+        }
+        if normalized != expected:
+            raise ValueError(
+                f"phase_reward_weights do not match locked arm {config.arm} weights {expected}"
+            )
+    if config.retention_policy != "final_only":
+        raise ValueError(
+            f"unsupported paper retention policy {config.retention_policy!r}; expected 'final_only'"
+        )
+
+
+def phase_reward_specs(arm: str, phase: str) -> list[tuple[str, float]]:
+    if arm not in ARM_PHASE_REWARDS:
+        raise ValueError(f"unknown three-body arm {arm!r}")
+    if phase not in ARM_PHASE_REWARDS[arm]:
+        raise ValueError(f"phase {phase!r} is not in arm {arm!r}")
+    return list(ARM_PHASE_REWARDS[arm][phase])
+
+
+def checkpoint_fingerprint(path: str) -> str | None:
+    root = Path(path)
+    if not root.exists():
+        return None
+    if root.is_file():
+        files = [root]
+    else:
+        files = sorted(
+            list(root.rglob("*.safetensors"))
+            + list(root.rglob("*.bin"))
+            + list(root.rglob("*.pt"))
+            + list(root.rglob("*.pth"))
+        )
+    if not files:
+        return None
+    digest = hashlib.sha256()
+    for file_path in files:
+        stat = file_path.stat()
+        digest.update(str(file_path.relative_to(root) if root.is_dir() else file_path.name).encode())
+        digest.update(str(stat.st_size).encode())
+        with file_path.open("rb") as handle:
+            digest.update(handle.read(65536))
+            handle.seek(max(0, stat.st_size - 65536))
+            digest.update(handle.read(65536))
+    return digest.hexdigest()
+
+
+def validate_role_initialization(config: ThreeBodyConfig) -> dict:
+    phases = arm_phases(config.arm)
+    required = ["fdm", "idm"]
+    if "pam" in phases:
+        required.append("pam")
+    paths = {
+        "fdm": config.fdm_checkpoint,
+        "idm": config.idm_checkpoint,
+        "pam": config.pam_checkpoint,
+    }
+    resolved = {
+        role: os.path.realpath(os.path.abspath(str(paths[role])))
+        for role in required
+    }
+    for index, left in enumerate(required):
+        for right in required[index + 1 :]:
+            if resolved[left] == resolved[right]:
+                raise ValueError(
+                    f"role initialization paths for {left} and {right} are identical: "
+                    f"{resolved[left]}"
+                )
+    fingerprints = {
+        role: checkpoint_fingerprint(resolved[role]) for role in required
+    }
+    for index, left in enumerate(required):
+        for right in required[index + 1 :]:
+            if (
+                fingerprints[left] is not None
+                and fingerprints[left] == fingerprints[right]
+            ):
+                raise ValueError(
+                    f"role initialization weights for {left} and {right} have "
+                    f"identical fingerprint {fingerprints[left]}"
+                )
+    return {
+        "arm": config.arm,
+        "required_roles": required,
+        "resolved_paths": resolved,
+        "fingerprints": fingerprints,
+    }
+
+
+def validate_phase_checkpoints(policy_path: str, reward_paths: list[str]) -> dict:
+    resolved_policy = os.path.realpath(os.path.abspath(str(policy_path)))
+    resolved_rewards = [
+        os.path.realpath(os.path.abspath(str(path))) for path in reward_paths
+    ]
+    if resolved_policy in resolved_rewards:
+        raise ValueError(
+            f"reward checkpoint equals policy checkpoint: {resolved_policy}"
+        )
+    if len(set(resolved_rewards)) != len(resolved_rewards):
+        raise ValueError("duplicate reward checkpoints within phase")
+    policy_fp = checkpoint_fingerprint(resolved_policy)
+    reward_fps = [checkpoint_fingerprint(path) for path in resolved_rewards]
+    for index, fingerprint in enumerate(reward_fps):
+        if fingerprint is not None and policy_fp == fingerprint:
+            raise ValueError(
+                "reward checkpoint weight fingerprint equals policy checkpoint"
+            )
+    for index, fingerprint in enumerate(reward_fps):
+        if fingerprint is None:
+            continue
+        for other in range(index + 1, len(reward_fps)):
+            if reward_fps[other] == fingerprint:
+                raise ValueError("duplicate reward weight fingerprint within phase")
+    return {
+        "policy_path": resolved_policy,
+        "reward_paths": resolved_rewards,
+        "policy_fingerprint": policy_fp,
+        "reward_fingerprints": reward_fps,
+    }
+
+
+def build_reward_modules(
+    config: ThreeBodyConfig,
+    phase: str,
+    tokenizer,
+    device,
+    tracker=None,
+) -> tuple[list, list[tuple[str, float]], dict]:
+    specs = phase_reward_specs(config.arm, phase)
+    reward_paths = [
+        str(getattr(config, REWARD_ROLE_PATHS[key])) for key, _ in specs
+    ]
+    phase_check = validate_phase_checkpoints(
+        _phase_policy_path(config, phase), reward_paths
+    )
+    modules = []
+    for key, _weight in specs:
+        model_path = str(getattr(config, REWARD_ROLE_PATHS[key]))
+        if key == "idp":
+            modules.append(
+                IDPRewardModule(
+                    model_path=model_path,
+                    tokenizer=tokenizer,
+                    device=device,
+                    torch_dtype=torch.bfloat16,
+                    frame_token_length=1024,
+                )
+            )
+        elif key == "fdp":
+            modules.append(
+                FDPRewardModule(
+                    model_path=model_path,
+                    tokenizer=tokenizer,
+                    device=device,
+                    torch_dtype=torch.bfloat16,
+                )
+            )
+        elif key == "pam":
+            modules.append(
+                PAMRewardModule(
+                    model_path=model_path,
+                    tokenizer=tokenizer,
+                    device=device,
+                    torch_dtype=torch.bfloat16,
+                )
+            )
+        elif key == "fdm_action":
+            modules.append(
+                FDMActionRewardModule(
+                    model_path=model_path,
+                    tokenizer=tokenizer,
+                    device=device,
+                    torch_dtype=torch.bfloat16,
+                )
+            )
+        else:
+            raise ValueError(f"unknown reward key {key!r}")
+    return modules, specs, phase_check
+
+
+def _phase_policy_path(config: ThreeBodyConfig, phase: str) -> str:
+    if phase == "fdm":
+        return str(config.fdm_checkpoint)
+    if phase == "idm":
+        return str(config.idm_checkpoint)
+    if phase == "pam":
+        return str(config.pam_checkpoint)
+    raise ValueError(f"unknown phase {phase!r}")
+
+
+def cleanup_trainer_checkpoints(output_dir: Path) -> list[str]:
+    removed = []
+    for path in output_dir.glob("checkpoint-*"):
+        if path.is_dir():
+            shutil.rmtree(path)
+            removed.append(str(path))
+    return removed
+
+
+def cleanup_previous_iteration_checkpoint(
+    output_root: str | Path, phase: str, iteration: int
+) -> Optional[str]:
+    if iteration <= 0:
+        return None
+    previous = Path(output_root) / f"{phase}_iter{iteration - 1}"
+    if previous.is_dir():
+        shutil.rmtree(previous)
+        return str(previous)
+    return None
 
 
 def collate_fn(examples: List[dict], tokenizer, phase: str) -> dict:
@@ -256,6 +549,7 @@ def collate_fn(examples: List[dict], tokenizer, phase: str) -> dict:
         "input_ids": torch.stack(padded_ids),
         "attention_mask": torch.stack(padded_mask),
         "action_input_ids": batch["action_input_ids"],
+        "future_action_ids": batch["action_input_ids"],
     }
     if needs_images:
         result["source_image_ids"] = batch["source_image_ids"]
@@ -315,8 +609,12 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
     Args:
         phase: "fdm", "idm", 或 "pam"
     """
+    if config.arm not in ARM_PHASES:
+        raise ValueError(f"unknown three-body arm: {config.arm!r}")
+    if phase not in arm_phases(config.arm):
+        raise ValueError(f"phase {phase!r} is disabled for arm {config.arm!r}")
     tracker.phase = phase
-    tracker.log(f"Starting {phase.upper()} training")
+    tracker.log(f"Starting {phase.upper()} training for arm {config.arm}")
 
     # 选择模型和数据集
     if phase == "fdm":
@@ -336,6 +634,7 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
 
     output_dir = Path(config.output_dir) / output_subdir
     output_dir.mkdir(parents=True, exist_ok=True)
+    role_audit = validate_role_initialization(config)
 
     # load tokenizer
     tokenizer = AutoTokenizer.from_pretrained(config.base_model_path, padding_side='left')
@@ -394,87 +693,9 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
         torch_dtype=torch.bfloat16,
     )
 
-    # load reward models (the other two)
-    reward_modules = []
-
-    # Reward routing.  FDM uses frozen IDM + PAM.  IDM uses frozen FDP + PAM.
-    # PAM uses the action-conditioned FDM reward and, when available, IDP on
-    # observed frames.  The frozen PAM prior is only a fallback when no FDM
-    # checkpoint exists.
-    if phase == "fdm":
-        reward_modules = [
-            IDPRewardModule(
-                model_path=config.idm_checkpoint,
-                tokenizer=tokenizer,
-                device=device,
-                torch_dtype=torch.bfloat16,
-                frame_token_length=1024,
-            ),
-            PAMRewardModule(
-                model_path=config.pam_checkpoint,
-                tokenizer=tokenizer,
-                device=device,
-                torch_dtype=torch.bfloat16,
-            ),
-        ]
-    elif phase == "idm":
-        reward_modules = [
-            PAMRewardModule(
-                model_path=config.pam_checkpoint,
-                tokenizer=tokenizer,
-                device=device,
-                torch_dtype=torch.bfloat16,
-            )
-        ]
-        if config.fdm_checkpoint:
-            reward_modules.insert(
-                0,
-                FDPRewardModule(
-                    model_path=config.fdm_checkpoint,
-                    tokenizer=tokenizer,
-                    device=device,
-                    torch_dtype=torch.bfloat16,
-                ),
-            )
-    elif phase == "pam":
-        if config.fdm_checkpoint:
-            reward_modules = [
-                FDMActionRewardModule(
-                    model_path=config.fdm_checkpoint,
-                    tokenizer=tokenizer,
-                    device=device,
-                    torch_dtype=torch.bfloat16,
-                )
-            ]
-            if config.idm_checkpoint:
-                reward_modules.append(
-                    IDPRewardModule(
-                        model_path=config.idm_checkpoint,
-                        tokenizer=tokenizer,
-                        device=device,
-                        torch_dtype=torch.bfloat16,
-                        frame_token_length=1024,
-                    )
-                )
-        elif config.idm_checkpoint:
-            reward_modules = [
-                IDPRewardModule(
-                    model_path=config.idm_checkpoint,
-                    tokenizer=tokenizer,
-                    device=device,
-                    torch_dtype=torch.bfloat16,
-                    frame_token_length=1024,
-                )
-            ]
-        else:
-            reward_modules = [
-                PAMRewardModule(
-                    model_path=config.pam_checkpoint,
-                    tokenizer=tokenizer,
-                    device=device,
-                    torch_dtype=torch.bfloat16,
-                )
-            ]
+    reward_modules, reward_specs, phase_check = build_reward_modules(
+        config, phase, tokenizer, device, tracker
+    )
 
     # data collator
     data_collator = lambda examples: collate_fn(examples, tokenizer, phase)
@@ -486,18 +707,21 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
         max_steps=config.steps_per_phase,
         per_device_train_batch_size=config.per_device_batch_size,
         num_generations=config.num_generations,
+        generation_batch_size=config.num_generations,
         learning_rate=config.learning_rate,
         beta=config.beta,
         logging_steps=1,
+        save_strategy="steps" if config.resume_from_checkpoint else "no",
         save_steps=config.steps_per_phase,
         save_total_limit=2,
         report_to="none",
         bf16=True,
         gradient_checkpointing=config.gradient_checkpointing,
-        dataloader_num_workers=1,
+        dataloader_num_workers=0,
         warmup_steps=10,
         lr_scheduler_type="constant",
         run_name=output_subdir,
+        deepspeed=config.deepspeed_config,
     )
     # GRPOConfig does not expose chunk_size / IDM-specific decoding fields.
     for name in ("chunk_size", "max_completion_length", "our_temperature",
@@ -505,10 +729,9 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
         setattr(grpo_config, name, getattr(config, name))
 
     trainer_cls = ImageGRPOTrainer if phase == "fdm" else TextGRPOTrainer
-    weights = list(config.reward_weights)
-    if len(weights) < len(reward_modules):
-        weights += [1.0] * (len(reward_modules) - len(weights))
-    weights = weights[: len(reward_modules)]
+    weights = [float(weight) for _key, weight in reward_specs]
+    if len(weights) != len(reward_modules):
+        raise ValueError("reward weights do not match reward modules")
 
     trainer_kwargs = {
         "reward_weights": weights,
@@ -523,7 +746,7 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
         log_dir=output_dir / "tracking",
         job_type="train",
         group=f"three_body_iter_{tracker.iteration}",
-        tags=["three_body", phase],
+        tags=["three_body", config.arm, phase],
         config=json_safe(vars(config)),
     )
     try:
@@ -540,9 +763,16 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
 
         if global_rank == 0:
             tracker.log(f"Starting {phase.upper()} training for {config.steps_per_phase} steps")
+        if torch.cuda.is_available():
+            torch.cuda.reset_peak_memory_stats(device)
 
         trainer.train(
             resume_from_checkpoint=config.resume_from_checkpoint or None
+        )
+        peak_gpu_memory_gb = (
+            float(torch.cuda.max_memory_allocated(device) / (1024 ** 3))
+            if torch.cuda.is_available()
+            else None
         )
 
         # Save on every rank: HF/Accelerate handles the main-process write and
@@ -552,13 +782,92 @@ def train_phase(config: ThreeBodyConfig, phase: str, tracker: ProgressTracker):
         trainer.save_model(str(final_dir))
         if global_rank == 0:
             tokenizer.save_pretrained(str(final_dir))
+            removed = cleanup_trainer_checkpoints(output_dir)
+            removed_previous = cleanup_previous_iteration_checkpoint(
+                config.output_dir, phase, tracker.iteration
+            )
+            generated_tokens = int(getattr(trainer, "_audit_generated_tokens", 0))
+            generated_sequences = int(
+                getattr(trainer, "_audit_generated_sequences", 0)
+            )
+            zero_groups = int(getattr(trainer, "_audit_zero_std_groups", 0))
+            total_groups = int(getattr(trainer, "_audit_total_groups", 0))
+            unique_sum = float(getattr(trainer, "_audit_unique_plan_sum", 0.0))
+            batches = int(getattr(trainer, "_audit_batches", 0))
+            phase_audit = {
+                "arm": config.arm,
+                "phase": phase,
+                "iteration": int(tracker.iteration),
+                "policy_path": str(model_path),
+                "final_checkpoint": str(final_dir),
+                "checkpoint_fingerprint": checkpoint_fingerprint(str(final_dir)),
+                "optimizer_steps": int(getattr(trainer.state, "global_step", 0)),
+                "target_optimizer_steps": int(config.steps_per_phase),
+                "peak_gpu_memory_gb": peak_gpu_memory_gb,
+                "generated_tokens": generated_tokens,
+                "generated_sequences": generated_sequences,
+                "mean_completion_tokens": (
+                    generated_tokens / generated_sequences
+                    if generated_sequences
+                    else None
+                ),
+                "zero_variance_groups": zero_groups,
+                "total_groups": total_groups,
+                "zero_variance_group_fraction": (
+                    zero_groups / total_groups if total_groups else None
+                ),
+                "completion_unique_fraction_mean": (
+                    unique_sum / batches if batches else None
+                ),
+                "reward_components": [
+                    {
+                        "key": key,
+                        "weight": float(weight),
+                        "checkpoint_path": str(
+                            getattr(config, REWARD_ROLE_PATHS[key])
+                        ),
+                    }
+                    for key, weight in reward_specs
+                ],
+                "role_initialization": role_audit,
+                "phase_checkpoint_check": phase_check,
+                "removed_trainer_checkpoints": removed,
+                "removed_previous_iteration_checkpoint": removed_previous,
+                "deepspeed_config": config.deepspeed_config,
+            }
+            atomic_write_json(output_dir / "phase_audit.json", phase_audit)
+            exp_tracker.log(
+                {
+                    "audit/optimizer_steps": phase_audit["optimizer_steps"],
+                    "audit/generated_tokens": generated_tokens,
+                    "audit/zero_variance_group_fraction": phase_audit[
+                        "zero_variance_group_fraction"
+                    ]
+                    or 0.0,
+                    "audit/completion_unique_fraction_mean": phase_audit[
+                        "completion_unique_fraction_mean"
+                    ]
+                    or 0.0,
+                },
+                step=phase_audit["optimizer_steps"],
+            )
             tracker.log(f"Saved {phase.upper()} checkpoint to {final_dir}")
         exp_tracker.finish("success")
+        if getattr(trainer, "is_deepspeed_enabled", False):
+            engine = getattr(trainer, "model_wrapped", None)
+            if engine is not None and hasattr(engine, "destroy"):
+                engine.destroy()
+            trainer.optimizer = None
+            trainer.lr_scheduler = None
+            trainer.model = None
+            trainer.model_wrapped = None
     except Exception as exc:
         exp_tracker.finish("failed", f"{type(exc).__name__}: {exc}")
         raise
 
     del trainer, model, ref_provider, reward_modules, exp_tracker
+    del full_dataset, data_collator, tokenizer
+    gc.collect()
     gc.collect()
     torch.cuda.empty_cache()
 
@@ -573,32 +882,36 @@ def main():
     set_seed(config.seed)
 
     tracker = ProgressTracker()
+    validate_locked_protocol(config)
+    phases = arm_phases(config.arm)
+    role_init_audit = validate_role_initialization(config)
+    tracker.log(
+        f"arm={config.arm} phases={list(phases)} role_inits={role_init_audit['resolved_paths']}"
+    )
 
     for iteration in range(config.num_iterations):
         tracker.iteration = iteration
         tracker.log(f"=== Iteration {iteration + 1}/{config.num_iterations} ===")
-
-        # Phase A: Train FDM
-        new_fdm = train_phase(config, "fdm", tracker)
-        config.fdm_checkpoint = new_fdm
-
-        # Phase B: Train IDM
-        new_idm = train_phase(config, "idm", tracker)
-        config.idm_checkpoint = new_idm
-
-        # Phase C: Train PAM
-        new_pam = train_phase(config, "pam", tracker)
-        config.pam_checkpoint = new_pam
-
+        for phase in phases:
+            new_checkpoint = train_phase(config, phase, tracker)
+            if phase == "fdm":
+                config.fdm_checkpoint = new_checkpoint
+            elif phase == "idm":
+                config.idm_checkpoint = new_checkpoint
+            elif phase == "pam":
+                config.pam_checkpoint = new_checkpoint
         tracker.log(f"=== Iteration {iteration + 1} complete ===")
         tracker.log(f"  FDM: {config.fdm_checkpoint}")
         tracker.log(f"  IDM: {config.idm_checkpoint}")
-        tracker.log(f"  PAM: {config.pam_checkpoint}")
+        if "pam" in phases:
+            tracker.log(f"  PAM: {config.pam_checkpoint}")
 
-    print(f"\n[ThreeBody] Training complete. Final checkpoints:")
+    print(f"\n[ThreeBody] Training complete. Arm: {config.arm}")
+    print(f"  Phases: {list(phases)}")
     print(f"  FDM: {config.fdm_checkpoint}")
     print(f"  IDM: {config.idm_checkpoint}")
-    print(f"  PAM: {config.pam_checkpoint}")
+    if "pam" in phases:
+        print(f"  PAM: {config.pam_checkpoint}")
 
 
 if __name__ == "__main__":

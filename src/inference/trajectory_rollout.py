@@ -32,6 +32,8 @@ def generate_actions(
     device: torch.device,
     max_new_tokens: int = 128,
     temperature: float = 0.0,
+    top_p: Optional[float] = None,
+    top_k: Optional[int] = None,
 ) -> List[str]:
     """Generate a future action plan with PAM."""
     prompt = build_pam_prompt(tokenizer, past_actions).unsqueeze(0).to(device)
@@ -50,6 +52,10 @@ def generate_actions(
     }
     if do_sample:
         kwargs["temperature"] = temperature
+        if top_p is not None:
+            kwargs["top_p"] = top_p
+        if top_k is not None:
+            kwargs["top_k"] = top_k
     with torch.no_grad():
         output = model.generate(**kwargs)
     sequences = _sequence_tensor(output)
@@ -66,6 +72,9 @@ def generate_frames(
     frame_token_length: int = 1024,
     image_start_idx: int = 256000,
     image_token_count: int = 8192,
+    temperature: float = 0.0,
+    top_p: Optional[float] = None,
+    top_k: Optional[int] = None,
 ) -> List[List[int]]:
     """Generate exactly ``gen_len`` frames, each 1024 VQ tokens + <eoi>."""
     if gen_len < 1:
@@ -82,18 +91,26 @@ def generate_frames(
         )
     ])
     max_new_tokens = gen_len * (frame_token_length + 1)
+    do_sample = temperature > 0
+    kwargs = {
+        "input_ids": prompt,
+        "attention_mask": torch.ones_like(prompt),
+        "max_new_tokens": max_new_tokens,
+        "min_new_tokens": max_new_tokens,
+        "do_sample": do_sample,
+        "pad_token_id": tokenizer.pad_token_id,
+        "eos_token_id": tokenizer.eos_token_id,
+        "logits_processor": processor,
+        "use_cache": True,
+    }
+    if do_sample:
+        kwargs["temperature"] = temperature
+        if top_p is not None:
+            kwargs["top_p"] = top_p
+        if top_k is not None:
+            kwargs["top_k"] = top_k
     with torch.no_grad():
-        output = model.generate(
-            input_ids=prompt,
-            attention_mask=torch.ones_like(prompt),
-            max_new_tokens=max_new_tokens,
-            min_new_tokens=max_new_tokens,
-            do_sample=False,
-            pad_token_id=tokenizer.pad_token_id,
-            eos_token_id=tokenizer.eos_token_id,
-            logits_processor=processor,
-            use_cache=True,
-        )
+        output = model.generate(**kwargs)
     sequences = _sequence_tensor(output)
     completion = sequences[0, prompt.shape[1] :].tolist()
     frames = split_frame_tokens(completion, frame_token_length, eoi_id)
@@ -116,6 +133,8 @@ def rollout_trajectory(
     teacher_forced_actions: Optional[Sequence[str]] = None,
     max_new_tokens: int = 128,
     temperature: float = 0.0,
+    top_p: Optional[float] = None,
+    top_k: Optional[int] = None,
     frame_token_length: int = 1024,
     image_start_idx: int = 256000,
     image_token_count: int = 8192,
@@ -129,6 +148,8 @@ def rollout_trajectory(
             device=device,
             max_new_tokens=max_new_tokens,
             temperature=temperature,
+            top_p=top_p,
+            top_k=top_k,
         )
         action_plan = [actions[0]]
     elif mode == "teacher_forced":
@@ -152,6 +173,9 @@ def rollout_trajectory(
         frame_token_length=frame_token_length,
         image_start_idx=image_start_idx,
         image_token_count=image_token_count,
+        temperature=temperature,
+        top_p=top_p,
+        top_k=top_k,
     )
     return {
         "mode": mode,

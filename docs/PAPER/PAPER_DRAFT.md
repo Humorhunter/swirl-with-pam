@@ -26,8 +26,9 @@ checkpoints. After diagnosing the v1/v2 failures, a frozen v3 protocol using sch
 static JSON controls and a CE-anchored ordinal triplet FDM objective passes every common
 and nested check in all three seeds (256/256 nested-order wins per seed), so Gate G2 passes
 under v3. The frozen G4 protocol then launched the three-body GRPO arms across three seeds;
-at the dated status snapshot, seven of nine arm-seed jobs have completed training and the
-remaining two are active, with no validation evaluation yet. Accessible physical annotations
+at the 2026-12-30T02:15Z status snapshot, all nine arm-seed jobs have completed training
+and the validation-only evaluation queue has started, but no validation result exists yet.
+Accessible physical annotations
 remain unverified, and we claim no positive PAM-to-FDM or three-body empirical gain.
 
 ## 1. Introduction
@@ -51,8 +52,8 @@ observation, and future action plan. Contributions:
    checkpoints across three seeds, completed PAM plan-ranking diagnostics, and a frozen G2
    recovery audit whose v3 schema-valid, CE-anchored ordinal triplet intervention passes all
    checks in all three seeds; a frozen G4 three-body GRPO protocol then launched nine
-   arm-seed jobs (seven completed and two active at the dated snapshot, none evaluated), so
-   positive empirical validation (H2--H4) remains pending.
+   arm-seed jobs (all nine training-complete at the 02:15Z snapshot, validation queue
+   running, none evaluated), so positive empirical validation (H2--H4) remains pending.
 
 ## 2. Related Work
 
@@ -228,18 +229,19 @@ No positive three-body or PAM-to-FDM gain is claimed. Completed evidence now inc
   gaps are `+0.032001/+0.031479/+0.032604` (paired 95% CI lows `+0.031399/+0.030891/+0.032032`).
   True-minus-copy deltas are `+0.001534/+0.000919/+0.001225` with all 95% CI lower bounds
   above zero. **Gate G2 passes under v3**; v1 and v2 remain failed and unchanged.
-- **Near-complete three-body GRPO (E24/E25):** after G2 passed, the frozen G4 revision-2
-  protocol (`2026-12-28T08:22:11Z`) fixed nine jobs: three arms (`two_body`,
-  `no_pam_reward`, `full`) times seeds 42--44, 450 optimizer steps each, with
+- **Three-body GRPO training complete; validation running (E24/E27):** after G2 passed, the
+  frozen G4 revision-2 protocol (`2026-12-28T08:22:11Z`) fixed nine jobs: three arms
+  (`two_body`, `no_pam_reward`, `full`) times seeds 42--44, 450 optimizer steps each, with
   validation-only selection and locked test splits. Training launched at `08:22:35Z` with
   eight concurrent GPUs; the ninth job (`full`, seed 44) started at `02:43:02Z` on the next
-  freed GPU. At the `2026-12-29T08:00Z` snapshot, seven jobs had completed 450/450 steps
-  with return code 0 (all three `two_body`, all three `no_pam_reward`, and `full@42`), while
-  `full@43` (422/450; PAM iter2 22/50) and `full@44` (369/450; IDM iter2 19/50) were active.
-  Total logged: 3,941/4,050 optimizer steps, with no reported error or OOM event. No
-  validation evaluation has been run. Earlier phase-level telemetry (E24) was noisy and
-  included occasional zero-variance reward groups (phase-average fraction up to 0.187); it
-  is not a validation or hypothesis-test result, and no mid-run protocol change was made.
+  freed GPU. By `2026-12-30T02:15:10Z` all nine jobs had completed 450/450 steps with
+  return code 0 (4,050/4,050 optimizer steps), with no reported error or OOM event. The
+  validation-only queue verified all final checkpoints at `02:15:30Z` and started its first
+  of 39 stages (`eval_pam_full_s42`, plan ranking); at the `02:15:43Z` snapshot one stage
+  was running, 38 were pending, and the 21-input gate was pending. No validation result
+  exists yet. Earlier phase-level telemetry (E24) was noisy and included occasional
+  zero-variance reward groups (phase-average fraction up to 0.187); it is not a validation
+  or hypothesis-test result, and no mid-run protocol change was made.
 - **Partial IDM role evaluation (E17):** seed 42 has 12,672 records (3,168 x 4 generation
   seeds), teacher NLL 0.100091, teacher token accuracy 0.9606, and 100% valid formats. The
   free-running generation was capped at 128 tokens while mean target length is 227.68 tokens,
@@ -247,11 +249,11 @@ No positive three-body or PAM-to-FDM gain is claimed. Completed evidence now inc
   Seeds 43/44 later merged with the same 12,672-record protocol and cap-128 caveat (teacher
   NLL 0.100435/0.100007, format validity 1.0); the queued corrected 256-token diagnostic
   was cancelled, so no untruncated free-run plan-recovery result exists.
-- **Data and software readiness (E16/E18/E25):** primary and three sensitivity-grid data
+- **Data and software readiness (E16/E18/E25/E27):** primary and three sensitivity-grid data
   stages pass schema/split/VQ audits with zero invalid samples or split overlaps; the local
-  suite passes 241 tests. Final checkpoints from seven G4 arm-seed jobs exist, but two full
-  jobs remain active, no validation evaluation exists, and no grid SFT, closed-loop rollout,
-  or locked-test evaluation has run.
+  suite passes 241 tests. Final checkpoints from all nine G4 arm-seed jobs exist and
+  validation-only evaluation is running, but no validation result or gate report exists, and
+  no grid SFT, closed-loop rollout, or locked-test evaluation has run.
 
 See `EVIDENCE_LEDGER.md` for source mapping and scope caveats.
 
@@ -268,9 +270,9 @@ CE-anchored ordinal triplet intervention was frozen on a fresh 256-transition/25
 validation subset after development diagnosis, and all three seeds pass both common and
 nested checks (including 256/256 nested-order wins per seed). Gate G2 therefore passes under
 v3, while v1 and v2 remain failed. The frozen G4 protocol has now launched the three-body
-GRPO arms; seven of nine arm-seed jobs had completed all 450 steps at the dated snapshot and
-two remained active, but no validation evaluation had been run, so training completion is not
-yet a result. The paper remains a method-and-diagnostic contribution with a validated
+GRPO arms; all nine arm-seed jobs had completed all 450 steps and validation-only
+evaluation had started, but no validation result existed yet, so training completion is not
+a result. The paper remains a method-and-diagnostic contribution with a validated
 reward-gate result, training-status evidence, and no evaluated G4 or three-body empirical
 claim.
 

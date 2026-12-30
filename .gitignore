@@ -26,6 +26,7 @@ venv.bak/
 
 # Testing and coverage
 .pytest_cache/
+pytest-of-*/
 .coverage
 .coverage.*
 htmlcov/
@@ -43,6 +44,7 @@ htmlcov/
 *~
 
 # Logs and local runtime outputs
+docs/PAPER/workshop/build-clean/
 logs/
 *.log
 wandb/

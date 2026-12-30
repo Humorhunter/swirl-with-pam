@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -231,6 +232,15 @@ def test_data_audit_raw_and_tokenized_tiny_dataset(tmp_path):
         "num_future_frames": 1,
         "source_image_ids": frames[2],
         "target_image_ids": frames[3],
+        "transition_ids": ["t0", "t1", "t2"],
+        "past_frame_indices": [0, 1, 2],
+        "future_frame_indices": [3],
+        "past_frame_paths": [
+            "frames/dominoes/run1/0000.png",
+            "frames/dominoes/run1/0001.png",
+            "frames/dominoes/run1/0002.png",
+        ],
+        "future_frame_paths": ["frames/dominoes/run1/0003.png"],
     }
     task_samples = {
         "fdm": {**common, "fdp_prompt_ids": [5, 6]},
@@ -263,6 +273,49 @@ def test_data_audit_raw_and_tokenized_tiny_dataset(tmp_path):
     assert tokenized["summary"]["num_samples_total"] == 3
     assert tokenized["summary"]["num_invalid_samples_total"] == 0
 
+    prompts = {"fdm": [5, 6], "idm": [5, 7], "pam": [5, 8]}
+    targets = {
+        "fdm": future_ids + [eos],
+        "idm": [3, 4, eos],
+        "pam": [3, 4, eos],
+    }
+    for task in prompts:
+        prompt = prompts[task]
+        target = targets[task]
+        sft_sample = {
+            "input_ids": prompt + target,
+            "labels": [-100] * len(prompt) + target,
+            "attention_mask": [1] * (len(prompt) + len(target)),
+            "task": task,
+            "transition_id": "t0",
+            "run_id": "run1",
+        }
+        Dataset.from_list([sft_sample]).save_to_disk(
+            str(
+                root
+                / "tokenized"
+                / f"trajectory_sft_{task}"
+                / "train"
+                / "hf_dataset"
+            )
+        )
+    sft_audit = audit_tokenized_datasets(
+        root,
+        context_len=2,
+        gen_len=1,
+        frame_token_length=frame_length,
+        eoi_id=eoi,
+        eos_id=eos,
+        tasks=("fdm", "idm", "pam"),
+        splits=("train",),
+        include_sft=True,
+        require_splits=("train",),
+    )
+    assert sft_audit["passed"] is True, sft_audit["errors"]
+    for task in prompts:
+        entry = sft_audit["sft"]["task_specific"][f"{task}/train"]
+        assert entry["invalid_samples"] == 0, entry["field_errors"]
+
 
 def test_reward_audit_variants_selection_roles_and_metrics(tmp_path):
     from experiment_pipeline.reward_audit import (
@@ -281,7 +334,17 @@ def test_reward_audit_variants_selection_roles_and_metrics(tmp_path):
     plans = make_variant_plans(
         sample, ["f0", "f1"], noop_text="no change"
     )
-    assert set(plans) == {"true", "copy", "noop", "shuffled", "perturb_1", "perturb_2"}
+    assert set(plans) == {
+        "true",
+        "copy",
+        "noop",
+        "no_plan",
+        "shuffled",
+        "length_matched",
+        "perturb_1",
+        "perturb_2",
+    }
+    assert plans["no_plan"] == []
     assert plans["true"] == ["f0", "f1"]
     assert plans["copy"] == ["a1", "a1"]
     assert plans["noop"] == ["no change", "no change"]
@@ -358,3 +421,134 @@ def test_tracker_metadata_records_config(tmp_path, monkeypatch):
     meta = json.loads((tmp_path / "tracking" / "run_meta.json").read_text())
     assert meta["config"]["seed"] == 42
     assert meta["config"]["path"] == str(tmp_path)
+
+
+def test_ensure_writable_output_root_rejects_read_only_directories(tmp_path):
+    from experiment_pipeline.common import ensure_writable_output_root
+
+    writable = ensure_writable_output_root(tmp_path / "new_output")
+    assert writable == (tmp_path / "new_output").resolve()
+
+    read_only = tmp_path / "read_only"
+    read_only.mkdir()
+    read_only.chmod(0o555)
+    try:
+        with pytest.raises(PermissionError, match="not writable"):
+            ensure_writable_output_root(read_only)
+    finally:
+        read_only.chmod(0o755)
+
+
+def test_reward_audit_proportional_nested_checks_use_transition_majority(tmp_path):
+    from experiment_pipeline.reward_audit import run_reward_audit
+
+    class Tokenizer:
+        def encode(self, text, add_special_tokens=False):
+            return [ord(char) for char in text]
+
+    records = [
+        {
+            "run_id": f"run{index}",
+            "transition_id": f"t{index}",
+            "past_actions": [f"p{index}"],
+            "future_actions": [f"a{index}", f"b{index}", f"c{index}"],
+        }
+        for index in range(10)
+    ]
+
+    class Scorer:
+        def score(self, completions, metadata):
+            values = []
+            for meta in metadata:
+                variant = meta["variant"]
+                index = int(str(meta["transition_id"])[1:])
+                if variant == "true":
+                    values.append(10.0 + 0.001 * index)
+                elif variant in {"copy", "noop", "shuffled", "length_matched"}:
+                    values.append(1.0 + 0.001 * index)
+                elif variant == "perturb_1":
+                    values.append(
+                        (7.2 if index < 6 else 6.9) + 0.001 * index
+                    )
+                elif variant == "perturb_2":
+                    values.append(7.0 + 0.001 * index)
+                else:
+                    values.append(0.0)
+            return torch.tensor(values, dtype=torch.float32)
+
+    summary = run_reward_audit(
+        records,
+        Scorer(),
+        Tokenizer(),
+        max_samples=10,
+        seed=42,
+        bootstrap=64,
+        output_dir=tmp_path / "proportional",
+        perturbation_mode="nested",
+        criterion_mode="proportional",
+        nested_win_rate_threshold=0.60,
+        nested_chain_win_rate_threshold=0.60,
+    )
+    assert summary["nested_ordering"]["perturb_1_gt_perturb_2_wins"] == 6
+    assert summary["nested_ordering"]["perturb_1_gt_perturb_2_win_rate"] == 0.6
+    assert summary["nested_ordering"]["chain_true_gt_perturb_1_gt_perturb_2_win_rate"] == 0.6
+    assert summary["checks"]["nested_p1_gt_p2_win_rate_ge_threshold"] is True
+    assert summary["checks"]["nested_chain_win_rate_ge_threshold"] is True
+    assert summary["checks"]["nested_mean_perturb_1_gt_perturb_2"] is True
+    assert "monotonic_perturb_1_gt_perturb_2" not in summary["checks"]
+    assert summary["passed"] is True, summary["reasons"]
+
+
+def test_reward_audit_uses_other_run_bank_and_checks_monotonicity(tmp_path):
+    from experiment_pipeline.reward_audit import run_reward_audit
+
+    class Tokenizer:
+        def encode(self, text, add_special_tokens=False):
+            return [ord(char) for char in text]
+
+    records = [
+        {
+            "run_id": f"run{index}",
+            "transition_id": f"t{index}",
+            "past_actions": [f"p{index}"],
+            "future_actions": [f"a{index}", f"b{index}"],
+        }
+        for index in range(8)
+    ]
+
+    class Scorer:
+        def score(self, completions, metadata):
+            values = []
+            for meta in metadata:
+                target = list(meta["future_actions"])
+                plan = list(meta["plan_actions"])
+                bonus = int(hashlib.sha256(str(meta["transition_id"]).encode()).hexdigest()[:2], 16) % 5
+                if plan == target:
+                    base = 10.0
+                elif len(plan) == len(target):
+                    base = sum(
+                        (6.0 if position == 0 else 4.0)
+                        for position, (left, right) in enumerate(zip(plan, target))
+                        if left == right
+                    )
+                else:
+                    base = 0.0
+                values.append(base + bonus)
+            return torch.tensor(values, dtype=torch.float32)
+
+    summary = run_reward_audit(
+        records,
+        Scorer(),
+        Tokenizer(),
+        max_samples=8,
+        seed=42,
+        bootstrap=64,
+        output_dir=tmp_path / "reward_audit",
+    )
+    assert summary["passed"] is True, summary["reasons"]
+    assert summary["checks"]["monotonic_true_gt_perturb_1"] is True
+    assert summary["checks"]["monotonic_perturb_1_gt_perturb_2"] is True
+    assert summary["checks"]["perturbation_plans_distinct"] is True
+    assert summary["checks"]["score_variance_nonzero"] is True
+    assert summary["checks"]["true_gt_length_matched_ci_low_gt_zero"] is True
+    assert summary["checks"]["true_gt_shuffled_mean"] is True

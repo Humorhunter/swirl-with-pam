@@ -107,3 +107,24 @@ def test_save_task_roundtrip_nested_image_lists(tmp_path):
     assert [list(x) for x in ds[0]["frame_image_ids"]] == [
         [1000 + i, 2000 + i] for i in range(6)
     ]
+
+
+def test_build_task_samples_records_provenance_and_frame_paths():
+    module = load_module()
+    frames = {i: torch.tensor([1000 + i, 2000 + i]) for i in range(6)}
+    paths = {
+        ("run0", i): f"/shared/frames/dominoes/run0/{i:04d}.png" for i in range(6)
+    }
+    built = module.build_task_samples(
+        make_window(),
+        lambda run_id, frame: frames[frame],
+        FakeTokenizer(),
+        frame_paths=paths,
+    )
+    fdm = built["trajectory_fdm"]
+    assert fdm["transition_ids"] == ["t0", "t1", "t2", "t3", "t4"]
+    assert fdm["past_frame_indices"] == [0, 1, 2, 3]
+    assert fdm["future_frame_indices"] == [4, 5]
+    assert fdm["past_frame_paths"] == [paths[("run0", i)] for i in range(4)]
+    assert fdm["future_frame_paths"] == [paths[("run0", 4)], paths[("run0", 5)]]
+    assert built["trajectory_pam"]["transition_ids"] == fdm["transition_ids"]
