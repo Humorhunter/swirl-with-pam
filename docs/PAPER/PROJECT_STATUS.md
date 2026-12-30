@@ -1,7 +1,7 @@
 # PAM 论文项目状态总览（E / H / G）
 
-> 快照时间：`2026-12-30T02:53Z`  
-> 当前状态：G4 三体 GRPO 训练已完成（9/9），validation-only 评测队列运行中（3/39 完成），validation gate **pending**；尚无任何 validation 正面结论。  
+> 快照时间：`2026-12-30T03:32Z`（含 2026-12-30 执行修订）
+> 当前状态：G4 三体 GRPO 训练已完成（9/9），validation-only 评测队列运行中（3/39 完成）；已按用户确认执行 **21-required 先行 + 暂停 18 个额外 FDM controls + 21-input interim gate** 的 staging amendment（见 `G4_VALIDATION_STAGING_AMENDMENT.md`）。Validation gate/interim gate 均 **pending**；尚无任何 validation 正面结论。
 > 口径：本文件只记录事实、协议与当前进度；任何实验数字进入论文前仍须先写入 `EVIDENCE_LEDGER.md`。
 
 ## 0. 一眼看懂现在到哪了
@@ -10,12 +10,13 @@
 已完成  theory/架构推导 | 241 tests | 数据审计 | 9 个 role-SFT | G2 v3 PASS
         G4 训练 9/9（4050/4050 steps） | validation plan_ranking 3/3 阶段
 进行中  validation 队列：1 个 action_eval 正在跑；8 GPU 满载
-待完成  剩余 35 个阶段（5 action_eval + 30 fdm_rollout）
-        validation gate（自动判 H1-H3） | locked test | H4 物理标签 | C/N 敏感性训练
+待完成  剩余 35 个阶段：先跑 17 个 gate-required（5 action_eval + 12 FDM）
+        第 21 个 gate-required 成功后暂停；先出 21-input interim gate；18 个额外 FDM controls 暂缓
+        locked test | H4 物理标签 | C/N 敏感性训练
 不能写  任何“PAM/三体提升”正面结论、H1-H4 通过、G3 已通过、物理有效性结论
 ```
 
-核心判断：**目前完成的是“方法 + 工程 + 预注册训练 + 部分评测采集”，不是“实证假设已验证”。** `plan_ranking` 3 个阶段成功只是产物采集完成，不等同于 H1 通过；必须等 39 阶段结束后的 gate report。
+核心判断：**目前完成的是“方法 + 工程 + 预注册训练 + 部分评测采集”，不是“实证假设已验证”。** `plan_ranking` 3 个阶段成功只是产物采集完成，不等同于 H1 通过；必须等 gate report。按 staging amendment，先在第 21 个 gate-required 输入完成后暂停并产出 `validation_stage21` interim gate；这不是完整 39 阶段协议。
 
 ---
 
@@ -126,17 +127,17 @@ p(H, Y, Z) = p(H) · p_ψ(Z | H) · p_θ(Y | H, Z)
 
 ### 5.2 正在进行
 
-- **Validation-only 评测队列**（`2026-12-30T02:53Z` 快照）：
-  - 状态：`running_evaluations`；**3/39 success，1/39 running，35/39 pending**。
-  - 正在运行：`eval_h2_full_s42`（`action_eval`, IDM）；自 02:34:53Z 开始，02:50:53Z 时 8 个 shard 均为 `60/396`。
-  - 剩余：5 个 `action_eval` + 30 个 `fdm_rollout`。
+- **Validation-only 评测队列**（运行中；最近进度见远端 `g4_v3_eval_queue.log`）：
+  - 启动快照（`2026-12-30T03:23Z`）：**3/39 success，1/39 running，35/39 pending**；`eval_h2_full_s42`（`action_eval`, IDM）自 02:34:53Z 开始，约 03:30Z 时多数 shard 为 `220/396`（仍有 1 个 shard 从 `200/396` 追平）。
+  - 剩余：先跑 5 个 `action_eval` + 12 个 gate-required FDM；随后按 **staging amendment** 暂停，18 个额外 FDM controls 暂缓，先产出 21-input interim gate。
   - 8 张 GPU 均满载（单阶段内 8 shard 并行，一卡一进程）；队列保持阶段串行，未追加并行 stage。
-  - Validation gate 尚未生成；队列脚本会在全部 39 阶段完成后自动运行 gate，输出到 `outputs/paper_pam/g4_v3/gates/validation/`。
+  - **Watcher 已部署并运行**：远程 PID `1821268`，启动于 `2026-12-30T03:30:59Z`；脚本 `/data/swirl-with-pam/tmp/pause_g4_validation_after_gate_inputs.py`（本地源 `scripts/pause_g4_validation_after_gate_inputs.py`）。当 21 个 gate-required job 全部 `success` 时，它会 `SIGSTOP` 队列 supervisor、终止并清理可能已启动的 optional 阶段、把 optional `running`/`failed` job 重置为 `pending`、写 `status="paused_after_gate_required"`，随后自动运行 21-input interim gate 到 `gates/validation_stage21/`。
+  - 正式 validation gate 尚未生成；由于首次运行在第 21 阶段被暂停，`gates/validation/` 不会自动产生，只有明确恢复 18 个 controls 并完成 39 阶段后才会运行。
 
 ### 5.3 未完成 / 尚未开始
 
-- 剩余 **35 个 validation 阶段**（5 action_eval + 30 fdm_rollout）。
-- **Validation gate report**（`gate_report.json` / `.md` / `.csv`）及 H1–H3 的 pass/fail 判定；之后才能按预注册口径更新 `EVIDENCE_LEDGER.md` 和论文。
+- 剩余 **35 个 validation 阶段**（5 action_eval + 30 fdm_rollout）；按 2026-12-30 执行修订，先完成其中 17 个 gate-required 后暂停，剩余 **18 个额外 FDM controls** 待 interim gate 结果后再决定是否恢复。
+- **Interim gate report**（21 个 gate-required 输入，`gates/validation_stage21/`）及 H1–H3 阶段性判定；正式 **validation gate report**（39 阶段完整协议，`gates/validation/`）仅在恢复并完成 18 个额外 controls 后产生。两者都须按预注册口径记录到 `EVIDENCE_LEDGER.md`，且不得混淆。
 - **Locked test**：`id_test` / `ood_test` 仍锁定；须等全部 validation 完成并写出 final freeze manifest 后，仅用 `--allow-test` 评一次。
 - **H4 物理有效性**：缺独立验证的物理状态/接触标签，保持 blocked；当前队列和额外 FDM controls 都不会改变这一点。
 - **C/N 敏感性训练**：只有数据审计，训练尚未开始；不能声称 C/N robustness。
@@ -150,8 +151,8 @@ p(H, Y, Z) = p(H) · p_ψ(Z | H) · p_θ(Y | H, Z)
 先说结论：
 
 - **对正式 H3 gate 数学判定：只有 12 个 FDM 阶段必需；18 个额外 controls 不是 gate 计算所必需。**
-- **对当前冻结的 39 阶段完整协议与论文防御性报告：30 个都被预注册，且队列会在全部 39 阶段结束后才自动产出 gate；因此按当前协议它们实际上都会挡住 gate 结果。**
-- **不能静默删减**：validation 已经开始，post-freeze 规则禁止改 evaluation seeds、metrics、max_new_tokens 或协议；如果因 deadline 想缩成 21 输入，需要明确、留痕的协议修订/降级说明，并接受论文只能报告修订后的范围。当前建议仍是保持冻结协议完整跑完。
+- **对当前冻结的 39 阶段完整协议与论文防御性报告：30 个都被预注册，且原队列会在全部 39 阶段结束后才自动产出 gate；因此按原协议它们实际上都会挡住 gate 结果。**
+- **不能静默删减**：validation 已经开始，post-freeze 规则禁止改 evaluation seeds、metrics、max_new_tokens 或协议；如需缩成 21 输入，必须明确、留痕并披露范围。**2026-12-30 用户已确认采用这一执行修订**：先完成 21 个 gate-required、暂停 18 个额外 controls、先出 21-input interim gate；见 `G4_VALIDATION_STAGING_AMENDMENT.md`。若最终不恢复 18 个 controls，论文只能报告修订后的 21/39 范围，不能声称完成完整 39 阶段协议。
 
 ### 6.1 数量分解
 
@@ -184,9 +185,9 @@ H3 的 12 个必需 FDM 阶段分别回答：
 
 队列排序是：**plan_ranking → action_eval → gate-required FDM（12）→ 额外 FDM（18）→ validation gate**。
 
-- Gate 判定代码只需要 21 个 artifact，但自动队列脚本在全部 **39** 个阶段跑完后才调用 gate；所以额外 18 个 FDM 不只是“以后补”，而是会**挡在 gate 报告前面**。
+- Gate 判定代码只需要 21 个 artifact，但原自动队列脚本在全部 **39** 个阶段跑完后才调用 gate；所以额外 18 个 FDM 不只是“以后补”，而是会**挡在 gate 报告前面**。
 - 成本上，18 个额外 FDM 约占全部 FDM 时间的 60%（见下节），粗估多等约 **10 天**；若只按 21 输入跑，gate 最早可在大约 **7–8 天后**出现，但这就不是当前冻结的 39 阶段协议结果，必须显式修订并披露。
-- 当前建议：维持冻结协议，让 39 阶段完整完成；在结果允许时再据实分析。若截止日期成为硬约束，由项目负责人明确决定是否做有记录的 protocol amendment，绝不能在论文里仍声称跑完了冻结 39 阶段协议。
+- **当前执行决定（2026-12-30）**：采用有记录的执行修订，先跑 21 个 gate-required，然后暂停队列、先产出 `validation_stage21` interim gate；18 个额外 controls 仅在 H1–H3 有支持性结果且负责人确认后恢复。无论是否恢复，都不改动 gate 数学判定，并在论文/ledger 如实披露实际完成范围；绝不能在论文里声称跑完了未被执行的 39 阶段协议。
 
 ---
 
@@ -202,15 +203,15 @@ H3 的 12 个必需 FDM 阶段分别回答：
 | 旧 FDM `copy`（历史） | 4 generation seeds；2 个阶段并发共享 8 GPU：22.6h 后各 shard 到 `320/396` | 两阶段并发外推约 `22.6 × 396/320 ≈ 28.0h`；折算单阶段独立约 13–14h（参考旧 IDM 单体比两阶段并发总计快约 5%） |
 | FDM `pam` 阶段 | 额外每 sample × 4 generation seeds 运行 PAM 生成 plan（cap=256） | 尚无实测；相对 `copy` 估计增加约 10–20%，约 **14.5–16h/stage**；首个 PAM FDM 阶段后校准 |
 
-### 7.2 总计估算（从 2026-12-30 02:53Z 起）
+### 7.2 总计估算（按 2026-12-30 执行修订）
 
 - 30 个 FDM 阶段：24 个非 PAM 阶段 × 13–14h + 6 个 PAM 阶段 × 14.5–16h ≈ **400–432h ≈ 16.7–18.0 天**。
 - 剩余 action_eval：约 **9–11h ≈ 0.4–0.5 天**；plan_ranking 已完成；合并/模型加载等开销很小。
-- **总 ETA：约 17–19 天（约 2.5 周；保守上界 3 周），大致落在 2027-01-16 至 2027-01-18。**
 - 其中：
   - 12 个 gate-required FDM（6 非 PAM + 6 PAM）≈ **6.9–7.5 天**；
-  - 18 个额外 FDM controls ≈ **9.8–10.5 天**；
-  - 所以如果按当前 39 阶段冻结协议，**gate 预计在约 17–18 天左右**；若移除 18 个额外阶段（需显式协议修订），gate 最早约 **7–8 天** 后可出。
+  - 18 个额外 FDM controls ≈ **9.8–10.5 天**。
+- **按 staging amendment 的 21-input interim gate ETA**：从 2026-12-30T03:30Z 起约 **7.4–8.0 天**，大致在 **2027-01-06 至 2027-01-07**；实际以首个 FDM 阶段耗时为校准。
+- **若 interim gate 后决定恢复 18 个额外 controls 并完成 39 阶段正式 gate**：在 interim 时间上再加约 **9.8–10.5 天**，总 ETA 约 **17–19 天（约 2.5 周；保守上界 3 周）**，大致落在 **2027-01-16 至 2027-01-18**。
 
 ### 7.3 与之前估计的差异
 
@@ -229,6 +230,7 @@ H3 的 12 个必需 FDM 阶段分别回答：
 5. Gate 结果未出前，禁止写：三体 GRPO 提升、PAM→FDM 闭环提升、H1–H3 通过、G3 通过、C/N 稳健、物理状态/接触准确等正面结论；H4 物理仍 blocked。
 6. 新数字必须先写入 `EVIDENCE_LEDGER.md`，再进入论文。保留负结果与旧失败 gate 记录。
 7. 共享只读资产不可修改；不在共享节点抢跑额外 GPU 任务；当前队列已占满 8 GPU，保持阶段串行。
+8. 2026-12-30 的 staging amendment 只改执行顺序/暂停点，不改冻结数值或 gate 数学；其范围与披露要求见 `G4_VALIDATION_STAGING_AMENDMENT.md`。
 
 ---
 
@@ -236,14 +238,18 @@ H3 的 12 个必需 FDM 阶段分别回答：
 
 - 证据与假设：`docs/PAPER/EVIDENCE_LEDGER.md`、`docs/PAPER/EXECUTION_PLAN.md`、`docs/PAPER/IMPLEMENTATION_PLAN.md`
 - 冻结协议：`docs/PAPER/G4_THREE_BODY_V3_PROTOCOL.md`、`docs/PAPER/G4_THREE_BODY_V3_PROTOCOL.json`
+- 执行修订：`docs/PAPER/G4_VALIDATION_STAGING_AMENDMENT.md`
 - 论文稿：`docs/PAPER/main.tex` / `main.pdf`、`docs/PAPER/PAPER_DRAFT.md`、`docs/PAPER/PAPER_OUTLINE.md`
 - 远端运行状态：`/data/swirl-with-pam/repo/outputs/paper_pam/g4_v3/eval_queue_status.json`
 - 远端队列日志：`/data/swirl-with-pam/logs/g4_v3_eval_queue.log`
-- Gate 输出目录：`/data/swirl-with-pam/repo/outputs/paper_pam/g4_v3/gates/validation/`
+- Watcher 日志：`/data/swirl-with-pam/logs/g4_v3_pause_after_gate_inputs.log`；interim gate 日志：`/data/swirl-with-pam/logs/g4_v3_gate_val_stage21.log`
+- Interim gate 输出目录（21 输入）：`/data/swirl-with-pam/repo/outputs/paper_pam/g4_v3/gates/validation_stage21/`
+- 正式 Gate 输出目录（39 阶段）：`/data/swirl-with-pam/repo/outputs/paper_pam/g4_v3/gates/validation/`
 
 接下来的顺序：
 
 1. 等 `eval_h2_full_s42` 完成，记录其实际 `duration_sec`，校准 256-cap action_eval 预估；继续确认后续 5 个 action_eval。
-2. 第一个 FDM 阶段开始后，用实际 8-GPU 单阶段耗时校准非 PAM / PAM FDM 估算；重点确认是否需要因 deadline 讨论协议范围（默认不删阶段）。
-3. 39/39 完成后检查自动 gate 是否成功、读取 `gate_report.json/.md/.csv`，按预注册结果更新 EVIDENCE_LEDGER 与论文；只写 gate 允许的结论。
-4. Gate 完成且 final freeze manifest 写出后，才考虑 locked test（一次性 `--allow-test`）；H4 物理标签和 C/N 敏感性训练另行安排，不能用当前队列替代。
+2. 第一个 FDM 阶段开始后，用实际 8-GPU 单阶段耗时校准非 PAM / PAM FDM 估算。
+3. Watcher 在第 21 个 gate-required 成功后自动暂停队列并运行 `validation_stage21` interim gate；检查 `interim_gate` 字段与 `gate_report.json/.md/.csv`，分别报告 H1–H3，并注意 H4/`claim_eligible` 预期因 locked test/physical labels 为 false。按规则先更新 `EVIDENCE_LEDGER.md`。
+4. 仅在 H1–H3 有支持性结果且负责人确认后，恢复原队列运行 18 个额外 controls 并产出正式 39 阶段 gate；若决定不恢复，在论文/ledger 披露实际只完成 21/39 个阶段。
+5. Gate 完成且 final freeze manifest 写出后，才考虑 locked test（一次性 `--allow-test`）；H4 物理标签和 C/N 敏感性训练另行安排，不能用当前队列替代。

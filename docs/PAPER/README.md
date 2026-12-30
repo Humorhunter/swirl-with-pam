@@ -25,7 +25,11 @@
 - `EXECUTION_PLAN.md` — evidence gates and staged validation plan.
 - `PROJECT_STATUS.md` — current Chinese status overview: E/H/G definitions, PAM/FDM/IDM
   architecture, completed/pending checklist, FDM control necessity, and ETA
-  (snapshot `2026-12-30T02:53Z`).
+  (snapshot `2026-12-30T03:32Z`, including the 21-required staging amendment).
+- `G4_VALIDATION_STAGING_AMENDMENT.md` — recorded 2026-12-30 execution amendment: pause
+  after 21 gate-required validation artifacts, defer 18 optional full-arm FDM controls,
+  and run the 21-input interim validation gate in `gates/validation_stage21/` before
+  deciding whether to resume the full 39-stage protocol.
 - `RESEARCH_NOTES.md` — venue strategy and related-work notes.
 - `make_paper_figures.py`, `figures/` — current manuscript figures
   (`pam_architecture`, `gate_pipeline`, `diagnostic_gap`).
