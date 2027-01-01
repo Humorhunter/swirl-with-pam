@@ -1,0 +1,2144 @@
+{
+  "eval_jobs": {
+    "eval_full_fdm_copy_s42": {
+      "arm": "full",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/sample_images/eval_full_fdm_copy_s42",
+      "images": [],
+      "mode": "fdm_rollout",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_fdm_copy_s42.json",
+      "plan_mode": "copy",
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_fdm_copy_s42.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 42,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "fdm"
+    },
+    "eval_full_fdm_copy_s43": {
+      "arm": "full",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/sample_images/eval_full_fdm_copy_s43",
+      "images": [],
+      "mode": "fdm_rollout",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_fdm_copy_s43.json",
+      "plan_mode": "copy",
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_fdm_copy_s43.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 43,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "fdm"
+    },
+    "eval_full_fdm_copy_s44": {
+      "arm": "full",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/sample_images/eval_full_fdm_copy_s44",
+      "images": [],
+      "mode": "fdm_rollout",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_fdm_copy_s44.json",
+      "plan_mode": "copy",
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_fdm_copy_s44.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 44,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "fdm"
+    },
+    "eval_full_fdm_pam_s42": {
+      "arm": "full",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/sample_images/eval_full_fdm_pam_s42",
+      "images": [],
+      "mode": "fdm_rollout",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_fdm_pam_s42.json",
+      "plan_mode": "pam",
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_fdm_pam_s42.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 42,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "fdm"
+    },
+    "eval_full_fdm_pam_s43": {
+      "arm": "full",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/sample_images/eval_full_fdm_pam_s43",
+      "images": [],
+      "mode": "fdm_rollout",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_fdm_pam_s43.json",
+      "plan_mode": "pam",
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_fdm_pam_s43.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 43,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "fdm"
+    },
+    "eval_full_fdm_pam_s44": {
+      "arm": "full",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/sample_images/eval_full_fdm_pam_s44",
+      "images": [],
+      "mode": "fdm_rollout",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_fdm_pam_s44.json",
+      "plan_mode": "pam",
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_fdm_pam_s44.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 44,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "fdm"
+    },
+    "eval_h2_full_s42": {
+      "arm": "full",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/sample_images/eval_h2_full_s42",
+      "images": [],
+      "mode": "action_eval",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_s42.json",
+      "plan_mode": null,
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_s42.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 42,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "idm"
+    },
+    "eval_h2_full_s43": {
+      "arm": "full",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/sample_images/eval_h2_full_s43",
+      "images": [],
+      "mode": "action_eval",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_s43.json",
+      "plan_mode": null,
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_s43.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 43,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "idm"
+    },
+    "eval_h2_full_s44": {
+      "arm": "full",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/sample_images/eval_h2_full_s44",
+      "images": [],
+      "mode": "action_eval",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_s44.json",
+      "plan_mode": null,
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/full_s44.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 44,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "idm"
+    },
+    "eval_h2_no_pam_reward_s42": {
+      "arm": "no_pam_reward",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/sample_images/eval_h2_no_pam_reward_s42",
+      "images": [],
+      "mode": "action_eval",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/evaluations/no_pam_reward_s42.json",
+      "plan_mode": null,
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/evaluations/no_pam_reward_s42.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 42,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "idm"
+    },
+    "eval_h2_no_pam_reward_s43": {
+      "arm": "no_pam_reward",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/sample_images/eval_h2_no_pam_reward_s43",
+      "images": [],
+      "mode": "action_eval",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/evaluations/no_pam_reward_s43.json",
+      "plan_mode": null,
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/evaluations/no_pam_reward_s43.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 43,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "idm"
+    },
+    "eval_h2_no_pam_reward_s44": {
+      "arm": "no_pam_reward",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/sample_images/eval_h2_no_pam_reward_s44",
+      "images": [],
+      "mode": "action_eval",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/evaluations/no_pam_reward_s44.json",
+      "plan_mode": null,
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/evaluations/no_pam_reward_s44.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 44,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "idm"
+    },
+    "eval_no_pam_reward_fdm_pam_s42": {
+      "arm": "no_pam_reward",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/sample_images/eval_no_pam_reward_fdm_pam_s42",
+      "images": [],
+      "mode": "fdm_rollout",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/evaluations/no_pam_reward_fdm_pam_s42.json",
+      "plan_mode": "pam",
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/evaluations/no_pam_reward_fdm_pam_s42.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 42,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "fdm"
+    },
+    "eval_no_pam_reward_fdm_pam_s43": {
+      "arm": "no_pam_reward",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/sample_images/eval_no_pam_reward_fdm_pam_s43",
+      "images": [],
+      "mode": "fdm_rollout",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/evaluations/no_pam_reward_fdm_pam_s43.json",
+      "plan_mode": "pam",
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/evaluations/no_pam_reward_fdm_pam_s43.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 43,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "fdm"
+    },
+    "eval_no_pam_reward_fdm_pam_s44": {
+      "arm": "no_pam_reward",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/sample_images/eval_no_pam_reward_fdm_pam_s44",
+      "images": [],
+      "mode": "fdm_rollout",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/evaluations/no_pam_reward_fdm_pam_s44.json",
+      "plan_mode": "pam",
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/evaluations/no_pam_reward_fdm_pam_s44.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 44,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "fdm"
+    },
+    "eval_pam_full_s42": {
+      "arm": "full",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/sample_images/eval_pam_full_s42",
+      "images": [],
+      "mode": "plan_ranking",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/pam_full_s42.json",
+      "plan_mode": null,
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/pam_full_s42.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 42,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "pam"
+    },
+    "eval_pam_full_s43": {
+      "arm": "full",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/sample_images/eval_pam_full_s43",
+      "images": [],
+      "mode": "plan_ranking",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/pam_full_s43.json",
+      "plan_mode": null,
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/pam_full_s43.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 43,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "pam"
+    },
+    "eval_pam_full_s44": {
+      "arm": "full",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/sample_images/eval_pam_full_s44",
+      "images": [],
+      "mode": "plan_ranking",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/pam_full_s44.json",
+      "plan_mode": null,
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/evaluations/pam_full_s44.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 44,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "pam"
+    },
+    "eval_two_body_fdm_copy_s42": {
+      "arm": "two_body",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/sample_images/eval_two_body_fdm_copy_s42",
+      "images": [],
+      "mode": "fdm_rollout",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/evaluations/two_body_fdm_copy_s42.json",
+      "plan_mode": "copy",
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/evaluations/two_body_fdm_copy_s42.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 42,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "fdm"
+    },
+    "eval_two_body_fdm_copy_s43": {
+      "arm": "two_body",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/sample_images/eval_two_body_fdm_copy_s43",
+      "images": [],
+      "mode": "fdm_rollout",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/evaluations/two_body_fdm_copy_s43.json",
+      "plan_mode": "copy",
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/evaluations/two_body_fdm_copy_s43.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 43,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "fdm"
+    },
+    "eval_two_body_fdm_copy_s44": {
+      "arm": "two_body",
+      "error": null,
+      "finished_at": null,
+      "gate_required": true,
+      "image_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/sample_images/eval_two_body_fdm_copy_s44",
+      "images": [],
+      "mode": "fdm_rollout",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/evaluations/two_body_fdm_copy_s44.json",
+      "plan_mode": "copy",
+      "progress": {},
+      "protocol": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/evaluations/two_body_fdm_copy_s44.protocol.json",
+      "ready_at": null,
+      "records": 0,
+      "seed": 44,
+      "shards": {
+        "0": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "1": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "2": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "3": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "4": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "5": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "6": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        },
+        "7": {
+          "attempts": 0,
+          "finished_at": null,
+          "gpu": null,
+          "returncode": null,
+          "started_at": null,
+          "status": "pending"
+        }
+      },
+      "started_at": null,
+      "status": "pending_model",
+      "task": "fdm"
+    }
+  },
+  "gate": {
+    "output_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/gates/validation",
+    "required_inputs": 21,
+    "status": "pending"
+  },
+  "phases": {
+    "evaluation": "pending",
+    "gate": "pending",
+    "sft": "running",
+    "training": "pending"
+  },
+  "protocol": "g5_three_body_v1",
+  "queue": "g5_v1_pipeline",
+  "running_gpus": {
+    "evaluation": {},
+    "training": {}
+  },
+  "sft_jobs": {
+    "fdm@42": {
+      "config": "configs/experiments/paper_pam_g5_v1_sft.json",
+      "fingerprint": null,
+      "finished_at": null,
+      "key": "fdm@42",
+      "log": "/data/swirl-with-pam/logs/g5_v1_sft_fdm_s42.log",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/roles/c3n2/sft_fdm_s42/final",
+      "pid": 2532965,
+      "returncode": null,
+      "seed": 42,
+      "stage": "sft_fdm_s42",
+      "started_at": "2027-01-01T05:27:13.708279Z",
+      "status": "running",
+      "task": "fdm",
+      "tracking": null
+    },
+    "fdm@43": {
+      "config": "configs/experiments/paper_pam_g5_v1_sft.json",
+      "fingerprint": null,
+      "finished_at": null,
+      "key": "fdm@43",
+      "log": "/data/swirl-with-pam/logs/g5_v1_sft_fdm_s43.log",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/roles/c3n2/sft_fdm_s43/final",
+      "pid": null,
+      "returncode": null,
+      "seed": 43,
+      "stage": "sft_fdm_s43",
+      "started_at": null,
+      "status": "pending",
+      "task": "fdm",
+      "tracking": null
+    },
+    "fdm@44": {
+      "config": "configs/experiments/paper_pam_g5_v1_sft.json",
+      "fingerprint": null,
+      "finished_at": null,
+      "key": "fdm@44",
+      "log": "/data/swirl-with-pam/logs/g5_v1_sft_fdm_s44.log",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/roles/c3n2/sft_fdm_s44/final",
+      "pid": null,
+      "returncode": null,
+      "seed": 44,
+      "stage": "sft_fdm_s44",
+      "started_at": null,
+      "status": "pending",
+      "task": "fdm",
+      "tracking": null
+    },
+    "idm@42": {
+      "config": "configs/experiments/paper_pam_g5_v1_sft.json",
+      "fingerprint": null,
+      "finished_at": null,
+      "key": "idm@42",
+      "log": "/data/swirl-with-pam/logs/g5_v1_sft_idm_s42.log",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/roles/c3n2/sft_idm_s42/final",
+      "pid": null,
+      "returncode": null,
+      "seed": 42,
+      "stage": "sft_idm_s42",
+      "started_at": null,
+      "status": "pending",
+      "task": "idm",
+      "tracking": null
+    },
+    "idm@43": {
+      "config": "configs/experiments/paper_pam_g5_v1_sft.json",
+      "fingerprint": null,
+      "finished_at": null,
+      "key": "idm@43",
+      "log": "/data/swirl-with-pam/logs/g5_v1_sft_idm_s43.log",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/roles/c3n2/sft_idm_s43/final",
+      "pid": null,
+      "returncode": null,
+      "seed": 43,
+      "stage": "sft_idm_s43",
+      "started_at": null,
+      "status": "pending",
+      "task": "idm",
+      "tracking": null
+    },
+    "idm@44": {
+      "config": "configs/experiments/paper_pam_g5_v1_sft.json",
+      "fingerprint": null,
+      "finished_at": null,
+      "key": "idm@44",
+      "log": "/data/swirl-with-pam/logs/g5_v1_sft_idm_s44.log",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/roles/c3n2/sft_idm_s44/final",
+      "pid": null,
+      "returncode": null,
+      "seed": 44,
+      "stage": "sft_idm_s44",
+      "started_at": null,
+      "status": "pending",
+      "task": "idm",
+      "tracking": null
+    },
+    "pam@42": {
+      "config": "configs/experiments/paper_pam_g5_v1_sft.json",
+      "fingerprint": null,
+      "finished_at": null,
+      "key": "pam@42",
+      "log": "/data/swirl-with-pam/logs/g5_v1_sft_pam_s42.log",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/roles/c3n2/sft_pam_s42/final",
+      "pid": null,
+      "returncode": null,
+      "seed": 42,
+      "stage": "sft_pam_s42",
+      "started_at": null,
+      "status": "pending",
+      "task": "pam",
+      "tracking": null
+    },
+    "pam@43": {
+      "config": "configs/experiments/paper_pam_g5_v1_sft.json",
+      "fingerprint": null,
+      "finished_at": null,
+      "key": "pam@43",
+      "log": "/data/swirl-with-pam/logs/g5_v1_sft_pam_s43.log",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/roles/c3n2/sft_pam_s43/final",
+      "pid": null,
+      "returncode": null,
+      "seed": 43,
+      "stage": "sft_pam_s43",
+      "started_at": null,
+      "status": "pending",
+      "task": "pam",
+      "tracking": null
+    },
+    "pam@44": {
+      "config": "configs/experiments/paper_pam_g5_v1_sft.json",
+      "fingerprint": null,
+      "finished_at": null,
+      "key": "pam@44",
+      "log": "/data/swirl-with-pam/logs/g5_v1_sft_pam_s44.log",
+      "output": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/roles/c3n2/sft_pam_s44/final",
+      "pid": null,
+      "returncode": null,
+      "seed": 44,
+      "stage": "sft_pam_s44",
+      "started_at": null,
+      "status": "pending",
+      "task": "pam",
+      "tracking": null
+    }
+  },
+  "started_at": "2027-01-01T05:27:13.700107Z",
+  "status": "running_sft",
+  "supervisor_pid": 2532959,
+  "training_jobs": {
+    "full@42": {
+      "arm": "full",
+      "checkpoints": [
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/train_s42/fdm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/train_s42/idm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/train_s42/pam_iter2/final"
+      ],
+      "config": "configs/experiments/paper_pam_g5_v1_full.json",
+      "finished_at": null,
+      "gpu": null,
+      "index": 6,
+      "key": "full@42",
+      "log": "/data/swirl-with-pam/logs/g5_v1_train_full_s42.log",
+      "output_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/train_s42",
+      "pid": null,
+      "returncode": null,
+      "seed": 42,
+      "stage": "train_full_s42",
+      "started_at": null,
+      "status": "pending"
+    },
+    "full@43": {
+      "arm": "full",
+      "checkpoints": [
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/train_s43/fdm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/train_s43/idm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/train_s43/pam_iter2/final"
+      ],
+      "config": "configs/experiments/paper_pam_g5_v1_full.json",
+      "finished_at": null,
+      "gpu": null,
+      "index": 7,
+      "key": "full@43",
+      "log": "/data/swirl-with-pam/logs/g5_v1_train_full_s43.log",
+      "output_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/train_s43",
+      "pid": null,
+      "returncode": null,
+      "seed": 43,
+      "stage": "train_full_s43",
+      "started_at": null,
+      "status": "pending"
+    },
+    "full@44": {
+      "arm": "full",
+      "checkpoints": [
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/train_s44/fdm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/train_s44/idm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/train_s44/pam_iter2/final"
+      ],
+      "config": "configs/experiments/paper_pam_g5_v1_full.json",
+      "finished_at": null,
+      "gpu": null,
+      "index": 8,
+      "key": "full@44",
+      "log": "/data/swirl-with-pam/logs/g5_v1_train_full_s44.log",
+      "output_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/train_s44",
+      "pid": null,
+      "returncode": null,
+      "seed": 44,
+      "stage": "train_full_s44",
+      "started_at": null,
+      "status": "pending"
+    },
+    "no_pam_reward@42": {
+      "arm": "no_pam_reward",
+      "checkpoints": [
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/train_s42/fdm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/train_s42/idm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/train_s42/pam_iter2/final"
+      ],
+      "config": "configs/experiments/paper_pam_g5_v1_no_pam_reward.json",
+      "finished_at": null,
+      "gpu": null,
+      "index": 3,
+      "key": "no_pam_reward@42",
+      "log": "/data/swirl-with-pam/logs/g5_v1_train_no_pam_reward_s42.log",
+      "output_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/train_s42",
+      "pid": null,
+      "returncode": null,
+      "seed": 42,
+      "stage": "train_no_pam_reward_s42",
+      "started_at": null,
+      "status": "pending"
+    },
+    "no_pam_reward@43": {
+      "arm": "no_pam_reward",
+      "checkpoints": [
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/train_s43/fdm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/train_s43/idm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/train_s43/pam_iter2/final"
+      ],
+      "config": "configs/experiments/paper_pam_g5_v1_no_pam_reward.json",
+      "finished_at": null,
+      "gpu": null,
+      "index": 4,
+      "key": "no_pam_reward@43",
+      "log": "/data/swirl-with-pam/logs/g5_v1_train_no_pam_reward_s43.log",
+      "output_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/train_s43",
+      "pid": null,
+      "returncode": null,
+      "seed": 43,
+      "stage": "train_no_pam_reward_s43",
+      "started_at": null,
+      "status": "pending"
+    },
+    "no_pam_reward@44": {
+      "arm": "no_pam_reward",
+      "checkpoints": [
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/train_s44/fdm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/train_s44/idm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/train_s44/pam_iter2/final"
+      ],
+      "config": "configs/experiments/paper_pam_g5_v1_no_pam_reward.json",
+      "finished_at": null,
+      "gpu": null,
+      "index": 5,
+      "key": "no_pam_reward@44",
+      "log": "/data/swirl-with-pam/logs/g5_v1_train_no_pam_reward_s44.log",
+      "output_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/no_pam_reward/train_s44",
+      "pid": null,
+      "returncode": null,
+      "seed": 44,
+      "stage": "train_no_pam_reward_s44",
+      "started_at": null,
+      "status": "pending"
+    },
+    "two_body@42": {
+      "arm": "two_body",
+      "checkpoints": [
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/train_s42/fdm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/train_s42/idm_iter2/final"
+      ],
+      "config": "configs/experiments/paper_pam_g5_v1_two_body.json",
+      "finished_at": null,
+      "gpu": null,
+      "index": 0,
+      "key": "two_body@42",
+      "log": "/data/swirl-with-pam/logs/g5_v1_train_two_body_s42.log",
+      "output_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/train_s42",
+      "pid": null,
+      "returncode": null,
+      "seed": 42,
+      "stage": "train_two_body_s42",
+      "started_at": null,
+      "status": "pending"
+    },
+    "two_body@43": {
+      "arm": "two_body",
+      "checkpoints": [
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/train_s43/fdm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/train_s43/idm_iter2/final"
+      ],
+      "config": "configs/experiments/paper_pam_g5_v1_two_body.json",
+      "finished_at": null,
+      "gpu": null,
+      "index": 1,
+      "key": "two_body@43",
+      "log": "/data/swirl-with-pam/logs/g5_v1_train_two_body_s43.log",
+      "output_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/train_s43",
+      "pid": null,
+      "returncode": null,
+      "seed": 43,
+      "stage": "train_two_body_s43",
+      "started_at": null,
+      "status": "pending"
+    },
+    "two_body@44": {
+      "arm": "two_body",
+      "checkpoints": [
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/train_s44/fdm_iter2/final",
+        "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/train_s44/idm_iter2/final"
+      ],
+      "config": "configs/experiments/paper_pam_g5_v1_two_body.json",
+      "finished_at": null,
+      "gpu": null,
+      "index": 2,
+      "key": "two_body@44",
+      "log": "/data/swirl-with-pam/logs/g5_v1_train_two_body_s44.log",
+      "output_dir": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/two_body/train_s44",
+      "pid": null,
+      "returncode": null,
+      "seed": 44,
+      "stage": "train_two_body_s44",
+      "started_at": null,
+      "status": "pending"
+    }
+  },
+  "updated_at": "2027-01-01T05:44:44.184013Z"
+}
