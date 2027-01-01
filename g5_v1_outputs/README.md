@@ -5,39 +5,33 @@ Model checkpoints, datasets, and raw artifacts stay on the training machine and 
 
 ## Latest snapshot
 
-- Snapshot time (UTC): `Fri Jan  1 05:44:56 AM UTC 2027`
+- Snapshot time (UTC): `Fri Jan  1 01:58:22 PM UTC 2027`
 - Protocol: `g5_three_body_v1`, revision `1`
-- Current stage: `sft_fdm_s42` — 786 / 3168 steps (25%), ETA about 51 minutes
-- SFT completed: 0 / 9
-- GRPO completed: 0 / 9
-- Validation eval stages completed: 0 / 21
-- FDM images available: 0 / 96 (generated later during FDM evaluation)
+- SFT: **9 / 9 complete** (fresh role checkpoints verified; cached handoff reused without retraining)
+- GRPO: **8 running + 1 queued** (`full@44` waiting for a GPU)
+  - Running: `two_body@42/43/44`, `no_pam_reward@42/43/44`, `full@42/43`
+- Validation eval stages: 0 / 21 complete
+- FDM images: 0 / 96 (generated later during FDM evaluation)
 
-## What runs when
+## What happens next
 
-1. **Fresh SFT** (9 sequential jobs, 8 GPUs each):
-   seeds 42/43/44 × roles FDM/IDM/PAM.
-2. **GRPO** (9 arm-seed jobs: full / no_pam_reward / two_body × 3 seeds):
-   scheduled on 8 GPUs as jobs finish.
-3. **Validation evaluation** (21 stages, automatically after each GRPO arm-seed finishes):
-   full: 4 per seed (`plan_ranking`, `action_eval`, `fdm_rollout` with PAM plan, `fdm_rollout` with copy control);
-   no_pam_reward: 2 per seed (`action_eval`, `fdm_rollout` with PAM plan);
-   two_body: 1 per seed (`fdm_rollout` with copy control).
-4. **Validation gate**: runs after all 21 eval stages are merged.
+1. GRPO runs 9 arm-seed jobs (3 arms × 3 seeds, 450 optimizer steps each).
+2. As each arm-seed finishes, its validation evaluation stages launch automatically on free GPUs.
+3. After all 21 validation stages merge, the validation gate runs.
+4. Locked `id_test` / `ood_test` evaluation remains blocked until a final freeze manifest is written.
 
 ## FDM evaluation and images
 
-- FDM evaluation waits for the corresponding **GRPO arm-seed** final checkpoints; it does not run on the role-SFT models.
-- Role-SFT stages currently have training logs and SwanLab metrics only; no SFT evaluation or generated images are scheduled.
+- FDM evaluation waits for the corresponding GRPO arm-seed final checkpoints.
+- Role-SFT models have training logs and SwanLab metrics only; no SFT evaluation or generated images.
 - FDM stages save one comparison PNG per shard (8 per stage, 12 FDM stages, up to 96 PNGs).
 - Each PNG shows source frame + predicted future frames row + ground-truth target frames row.
-- Planned mirrored path for future images: `images/fdm/<stage>/shard<0-7>/*.png`.
-- `copy` and `pam` are separate stages; a side-by-side copy-vs-PAM montage can be built later by pairing transition IDs if needed.
+- Planned mirrored path: `images/fdm/<stage>/shard<0-7>/*.png`.
+- `copy` and `pam` are separate stages; a side-by-side copy-vs-PAM montage can be built later by pairing transition IDs.
 
 ## Files
 
 - `pipeline_status.json`: current pipeline/job status snapshot from the remote supervisor.
-- `sft_fdm_s42.log.tail.txt`: latest progress/terminal tail for the active SFT job.
 - `images/`: future FDM qualitative comparison PNGs (currently empty).
 
 Remote source paths:
