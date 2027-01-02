@@ -1,0 +1,54 @@
+{
+  "errors": [],
+  "finished_at": "2027-01-02T11:54:19.859608Z",
+  "gpu": 1,
+  "started_trigger": "two_body@43 reached final idm 73/75",
+  "status": "success",
+  "targets": [
+    {
+      "checkpoint": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/roles/c3n2/sft_fdm_s43/final",
+      "eval_json": "/data/swirl-with-pam/repo/g5_v1_outputs/images/fdm_preview_full_s43/sft_fdm_s43/eval.json",
+      "finished_at": "2027-01-02T11:30:52.598067Z",
+      "images": [
+        "sft_fdm_s43/images/000_dominoes_21b8d802_1006__s0_seed42.png",
+        "sft_fdm_s43/images/001_dominoes_21b8d802_1006__s1_seed42.png",
+        "sft_fdm_s43/images/002_dominoes_21b8d802_1006__s2_seed42.png"
+      ],
+      "log": "/data/swirl-with-pam/repo/g5_v1_outputs/images/fdm_preview_full_s43/sft_fdm_s43/run.log",
+      "name": "sft_fdm_s43",
+      "returncode": 0,
+      "started_at": "2027-01-02T11:18:43.359519Z",
+      "timed_out": false
+    },
+    {
+      "checkpoint": "/data/swirl-with-pam/tmp/g5_preview_checkpoints/full_s43_fdm_iter1",
+      "eval_json": "/data/swirl-with-pam/repo/g5_v1_outputs/images/fdm_preview_full_s43/full_s43_fdm_iter1/eval.json",
+      "finished_at": "2027-01-02T11:42:46.650221Z",
+      "images": [
+        "full_s43_fdm_iter1/images/000_dominoes_21b8d802_1006__s0_seed42.png",
+        "full_s43_fdm_iter1/images/001_dominoes_21b8d802_1006__s1_seed42.png",
+        "full_s43_fdm_iter1/images/002_dominoes_21b8d802_1006__s2_seed42.png"
+      ],
+      "log": "/data/swirl-with-pam/repo/g5_v1_outputs/images/fdm_preview_full_s43/full_s43_fdm_iter1/run.log",
+      "name": "full_s43_fdm_iter1",
+      "returncode": 0,
+      "started_at": "2027-01-02T11:30:52.598205Z",
+      "timed_out": false
+    },
+    {
+      "checkpoint": "/data/swirl-with-pam/repo/outputs/paper_pam/g5_v1/full/train_s43/fdm_iter2/final",
+      "eval_json": "/data/swirl-with-pam/repo/g5_v1_outputs/images/fdm_preview_full_s43/full_s43_fdm_iter2/eval.json",
+      "finished_at": "2027-01-02T11:54:19.859567Z",
+      "images": [
+        "full_s43_fdm_iter2/images/000_dominoes_21b8d802_1006__s0_seed42.png",
+        "full_s43_fdm_iter2/images/001_dominoes_21b8d802_1006__s1_seed42.png",
+        "full_s43_fdm_iter2/images/002_dominoes_21b8d802_1006__s2_seed42.png"
+      ],
+      "log": "/data/swirl-with-pam/repo/g5_v1_outputs/images/fdm_preview_full_s43/full_s43_fdm_iter2/run.log",
+      "name": "full_s43_fdm_iter2",
+      "returncode": 0,
+      "started_at": "2027-01-02T11:42:46.650488Z",
+      "timed_out": false
+    }
+  ]
+}

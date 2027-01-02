@@ -1,0 +1,22 @@
+{
+  "task": "fdm",
+  "mode": "fdm_rollout",
+  "requested_mode": "fdm_rollout",
+  "plan_mode": "true",
+  "model_path": "/data/swirl-with-pam/tmp/g5_preview_checkpoints/full_s43_fdm_iter1",
+  "pam_model_path": null,
+  "data_path": "/data/swirl-with-pam/repo/outputs/paper_pam/data/c3n2/tokenized/trajectory_fdm/val/hf_dataset",
+  "generation_seeds": [
+    42
+  ],
+  "generation_temperature": 0.75,
+  "top_p": 0.96,
+  "top_k": 4096,
+  "lpips_available": true,
+  "require_lpips": false,
+  "motion_mask_config": "configs/domino_action_free/motion_mask_v1.json",
+  "vq_vae_config_path": "/data/swirl-with-pam/assets/vision_tokenizers/chameleon/vqgan.yaml",
+  "vq_vae_checkpoint_path": "/data/swirl-with-pam/assets/vision_tokenizers/chameleon/vqgan.ckpt",
+  "image_output_dir": "/data/swirl-with-pam/repo/g5_v1_outputs/images/fdm_preview_full_s43/full_s43_fdm_iter1/images",
+  "deterministic_seed_mapping": "(generation_seed + int(sha256(transition_id)[:8], 16)) % 2**32"
+}
